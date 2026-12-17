@@ -378,7 +378,7 @@ let MTH=null,MTHK='';
 function menuThumbs(){const car=curCar(),k=car.model+car.col+(car.acc||[]).join()+car.glow+car.rim;if(MTH&&MTHK===k)return MTH;MTHK=k;const L=[['garage','#3b4a5c','#1d252f'],['tune','#3a1d4a','#120a1c'],['city','#7fb2e5','#d7e6f1'],['wash','#79c1ef','#dff2fb'],['repair','#c9b89a','#7a6a55'],['race','#f2a64a','#7a3a1a']];
  const ren=getRen(),exp=ren.toneMappingExposure;MTH=L.map(q=>{const t=thumbScene(q[0],car,q[1],q[2]);const c=snap3D(t.sc,t.cam,300,240);t.sc.traverse(o=>{if(o.geometry)o.geometry.dispose();});return c;});ren.toneMappingExposure=exp;return MTH;}
 const Menu={music:true,
- enter(){RET=null;WANT=null;this.t=0;if(this.focus===undefined)this.focus=-1;if(window.THREE){if(!G3)build3D();g3cv.style.display='block';const cc=curCar();if(G3.player.userData.model!==cc.model){G3.sc.remove(G3.player);G3.player=makeCar3(cc.model,cc.col);G3.sc.add(G3.player);}G3.player.userData.mat.color.set(cc.col);applyCustom3(G3.player,cc);try{menuThumbs();}catch(e){MTH=null;}}},
+ enter(){RET=null;WANT=null;this.t=0;if(this.rot===undefined){this.rot=0;this.rotT=0;this.lastF=0;}this.drag=null;if(this.focus===undefined)this.focus=-1;if(window.THREE){if(!G3)build3D();g3cv.style.display='block';const cc=curCar();if(G3.player.userData.model!==cc.model){G3.sc.remove(G3.player);G3.player=makeCar3(cc.model,cc.col);G3.sc.add(G3.player);}G3.player.userData.mat.color.set(cc.col);applyCustom3(G3.player,cc);try{menuThumbs();}catch(e){MTH=null;}}},
  exit(){if(window.THREE)g3cv.style.display='none';this.drag=null;},
  lay(){const land=W>H*1.1,mn=Math.min(W,H),sh=clamp(mn*0.13,48,96),sw=sh*2.35,sgap=Math.max(U*2.5,10),secY=H-sh-Math.max(U*3,12),dotG=land?Math.max(U*2.6,12):Math.max(U*5,24);
   let ch,cw;if(land){ch=Math.min(H*0.43,W*0.2);cw=ch*1.25;}else{cw=Math.min(W*0.64,H*0.34);ch=cw/1.25;}
@@ -2450,7 +2450,7 @@ function callOverlay(sc){const c=sc.call;if(!c)return false;const t=(performance
  btns.push({x:0,y:0,w:W,h:H,cb:()=>{c.t0-=10;}});return true;}
 /* intro / title */
 const Intro={music:false,
- enter(){this.t=0;this.ph='title';if(window.THREE){if(!G3)build3D();g3cv.style.display='block';}},
+ enter(){this.t=0;this.ph='title';if(window.THREE){if(!G3)build3D();g3cv.style.display='block';}this.choose('david');},
  exit(){g3cv.style.display='none';},
  update(dt){this.t+=dt;if(this.ph==='fly'&&this.t>7.2)go(Menu);if(gp.aPress){if(this.ph==='title')this.choose(PLAYER);else this.down();}},
  choose(pl){PLAYER=pl;try{localStorage.setItem('mm_player',pl);}catch(e){}CURID=mainId();saveGar();if(G3){G3.sc.remove(G3.player);const cc=curCar();G3.player=makeCar3(cc.model,cc.col);G3.sc.add(G3.player);}this.ph='fly';this.t=0;audio();musicStart&&musicStart();say((pl==='dad'?'Привіт, тату!':'Привіт, Девіде!')+' Це Машинки Майами! Поїхали гратися!',this,2);SFX.vroom&&SFX.vroom();},
@@ -2468,7 +2468,7 @@ const Intro={music:false,
 
 const Garage=window.THREE?Garage3D:Garage2D;
 
-function frame(now){const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;pollPad();if(scene.update)scene.update(dt);btns=[];ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);scene.draw();updParts(dt);drawParts();if(scene.overlay)scene.overlay();drawMedal(dt);drawNewCar(dt);requestAnimationFrame(frame);}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;try{pollPad();const s0=scene;if(scene.update)scene.update(dt);if(scene!==s0&&scene.update)scene.update(0);btns=[];ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);scene.draw();updParts(dt);drawParts();if(scene.overlay)scene.overlay();drawMedal(dt);drawNewCar(dt);}catch(e){if(!frame.errN||frame.errN<5){frame.errN=(frame.errN||0)+1;console.error(e);}}}
 window.__mm={Tuning,TRACKS,makeCar3,get SPEC_COL(){return SPEC_COL},getRen,carGeos,vkey,vsplit,Shop,get voxMiss(){return voxMiss},get VOX(){return VOX},say,Intro,get MIS(){return MIS},get MED(){return MED},misTargetIdx,Garage3D,get GG(){return GG},get Tuning(){return Tuning},get Race3D(){return Race3D},go,Wash,Repair,TASKF,Menu,Garage,City3D,Race,get G3(){return G3},get GAR(){return GAR},setCur(id){CURID=id}};go(window.THREE?Intro:Menu);requestAnimationFrame(frame);
 }
 </script>
