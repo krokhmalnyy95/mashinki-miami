@@ -1,0 +1,59 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { mats } from '../cars/kit.js';
+import { CARS } from '../cars/index.js';
+import { buildWorld, buildSky } from './world.js';
+
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1600), H = +(q.get('h') || 1100), view = q.get('view') || 'menuL';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = +(q.get('exp') || 1.12);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xd6e4ef, 140, 900);
+const sky = buildSky(renderer); scene.add(sky);
+
+// environment for reflections: sky + bright sun card
+const envScene = new THREE.Scene(); envScene.add(buildSky(renderer));
+const card = new THREE.Mesh(new THREE.SphereGeometry(140, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8.6, 7.8) }));
+const views = {
+  menuL: { fov: 31, pos: [9.3, 1.7, 7.45], at: [0.0, -0.4, -0.3], sun: [0.5, 0.8, 0.8] },
+  menuP: { fov: 52, pos: [10.6, 2.2, 5.2], at: [0.2, -1.2, 0.0], sun: [0.5, 0.8, 0.8] },
+  cityL: { fov: 52, pos: [-11.2, 2.8, 0.0], at: [8.8, 1.0, 0], sun: [-0.5, 0.9, 0.3] },
+  cityP: { fov: 66, pos: [-10.6, 3.0, 0.0], at: [9.4, -0.21, 0], sun: [-0.5, 0.9, 0.3] },
+};
+const v = views[view];
+const sd = new THREE.Vector3(...v.sun).normalize();
+card.position.copy(sd).multiplyScalar(1200); envScene.add(card);
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(envScene, 0.02, 1, 4000).texture;
+
+const CAR = new THREE.Vector3(0, 0, 1.8);
+const sun = new THREE.DirectionalLight(0xfff0d8, 3.5);
+sun.position.copy(CAR).addScaledVector(sd, 90); sun.target.position.copy(CAR); scene.add(sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 3; sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.09;
+const S = view.startsWith('city') ? 75 : 34;
+Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 220 });
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xe2ecff, 0xa89c88, 0.5));
+
+buildWorld(scene, { plaza: view.startsWith('menu') });
+const car = CARS[q.get('car') || 'defender'].build(mats()); car.position.copy(CAR); scene.add(car);
+if (view === 'menuL' || view === 'menuP') { // steer the front wheels a little for a hero pose
+  car.children.filter((o) => o.userData.wheel && o.userData.front).forEach((w) => { w.rotation.y = -0.24; });
+}
+
+const cam = new THREE.PerspectiveCamera(v.fov, W / H, 0.1, 4000);
+cam.position.set(CAR.x + v.pos[0], v.pos[1], CAR.z + v.pos[2]); cam.lookAt(CAR.x + v.at[0], v.at[1] + 0.9, CAR.z + v.at[2]);
+renderer.render(scene, cam);
+window.done = true;
+</script>
+</body></html>

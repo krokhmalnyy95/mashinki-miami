@@ -1,0 +1,100 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildSky } from './world.js';
+
+const q = new URLSearchParams(location.search), name = q.get('icon') || 'wheel', S = +(q.get('s') || 512);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(S, S); renderer.setPixelRatio(1); renderer.setClearColor(0, 0);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const envScene = new THREE.Scene(); envScene.add(buildSky(renderer));
+for (const [p, c] of [[[600, 900, 700], 9], [[-900, 300, 400], 3]]) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(200, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(c, c, c) })); m.position.set(...p); envScene.add(m);
+}
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0.03, 1, 4000).texture;
+const key = new THREE.DirectionalLight(0xfff4e2, 2.6); key.position.set(3, 5, 6); scene.add(key);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.7));
+
+const P = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, ...o });
+const steel = () => P(0xd4dae1, { metalness: 1, roughness: 0.2, clearcoat: 0 });
+const M = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+const g = new THREE.Group(); scene.add(g);
+
+const B = {
+  wheel() {
+    g.add(M(new THREE.TorusGeometry(1, 0.17, 24, 64), P(0x23262c, { roughness: 0.45 })));
+    for (const a of [-Math.PI / 2, Math.PI * 0.08, Math.PI * 0.92]) {
+      const s = M(new RoundedBoxGeometry(0.95, 0.24, 0.13, 4, 0.06), steel(), Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0); s.rotation.z = a; g.add(s);
+    }
+    const hub = M(new THREE.CylinderGeometry(0.36, 0.4, 0.22, 40), P(0xe23b3b)); hub.rotation.x = Math.PI / 2; hub.position.z = 0.04; g.add(hub);
+    const cap = M(new THREE.CylinderGeometry(0.16, 0.16, 0.26, 30), steel()); cap.rotation.x = Math.PI / 2; cap.position.z = 0.06; g.add(cap);
+    g.rotation.set(-0.3, -0.42, 0.1);
+  },
+  flag() {
+    g.add(M(new THREE.CylinderGeometry(0.07, 0.07, 2.6, 20), steel(), -0.95, 0, 0));
+    g.add(M(new THREE.SphereGeometry(0.13, 20, 14), P(0xffc531, { metalness: 0.6 }), -0.95, 1.36, 0));
+    const c = document.createElement('canvas'); c.width = 384; c.height = 256; const x = c.getContext('2d');
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#16181d' : '#ffffff'; x.fillRect(i * 64, j * 64, 64, 64); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const geo = new THREE.PlaneGeometry(1.9, 1.25, 40, 10), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const u = (p.getX(i) + 0.95) / 1.9; p.setZ(i, Math.sin(u * 7.5) * 0.17 * (0.25 + u)); p.setY(i, p.getY(i) + Math.sin(u * 5) * 0.05 * u); }
+    geo.computeVertexNormals();
+    g.add(M(geo, new THREE.MeshPhysicalMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.5, clearcoat: 0.4 }), 0.02, 0.62, 0));
+    g.rotation.set(0.05, -0.35, 0.12);
+  },
+  wash() {
+    g.add(M(new RoundedBoxGeometry(1.9, 0.85, 1.2, 8, 0.26), P(0xffd02e, { roughness: 0.75, clearcoat: 0.15 }), -0.15, -0.45, 0));
+    const pore = P(0xd99a10, { roughness: 0.9, clearcoat: 0 });
+    for (const [px, py, pz, r] of [[-0.75, -0.3, 0.6, 0.09], [-0.3, -0.55, 0.6, 0.12], [0.2, -0.3, 0.6, 0.08], [0.5, -0.62, 0.6, 0.1], [-0.55, -0.02, 0.2, 0.1], [0.0, -0.02, -0.1, 0.12], [0.45, -0.02, 0.3, 0.08], [-0.1, -0.02, 0.35, 0.07]]) g.add(M(new THREE.SphereGeometry(r, 14, 10), pore, px - 0.15, py, pz));
+    const bub = () => new THREE.MeshPhysicalMaterial({ color: 0xdff4ff, roughness: 0.03, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.72, envMapIntensity: 1.6 });
+    for (const [bx, by, bz, r] of [[0.55, 0.55, 0.2, 0.48], [-0.45, 0.42, 0.25, 0.33], [0.02, 1.05, 0.1, 0.25], [1.05, 0.0, 0.4, 0.22], [-0.9, 0.9, 0.0, 0.16]]) {
+      g.add(M(new THREE.SphereGeometry(r, 32, 20), bub(), bx, by, bz));
+      g.add(M(new THREE.SphereGeometry(r * 0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), bx - r * 0.38, by + r * 0.42, bz + r * 0.72));
+    }
+    g.rotation.set(0.22, -0.4, 0);
+  },
+  wrench() {
+    const R = 0.55, a = 0.5, ext = { depth: 0.2, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 4, curveSegments: 40 };
+    const head = new THREE.Shape(); head.absarc(0, 0, R, a, Math.PI * 2 - a, false);
+    head.lineTo(R * 0.05, -R * Math.sin(a) * 0.92); head.lineTo(R * 0.05, R * Math.sin(a) * 0.92); head.closePath();
+    const hm = M(new THREE.ExtrudeGeometry(head, ext), steel(), 1.25, 0, -0.1); g.add(hm);
+    const ring = new THREE.Shape(); ring.absarc(0, 0, R * 0.9, 0, Math.PI * 2, false); const hole = new THREE.Path(); hole.absarc(0, 0, R * 0.5, 0, Math.PI * 2, true); ring.holes.push(hole);
+    g.add(M(new THREE.ExtrudeGeometry(ring, ext), steel(), -1.3, 0, -0.1));
+    g.add(M(new RoundedBoxGeometry(2.1, 0.36, 0.24, 4, 0.1), steel(), 0, 0, 0));
+    g.rotation.set(-0.25, -0.3, 0.8);
+  },
+  paint() {
+    g.add(M(new THREE.CylinderGeometry(0.52, 0.52, 1.7, 48), P(0xffffff), 0, -0.2, 0));
+    g.add(M(new THREE.CylinderGeometry(0.528, 0.528, 0.34, 48), P(0xffc531), 0, 0.05, 0));
+    g.add(M(new THREE.CylinderGeometry(0.528, 0.528, 0.34, 48), P(0x25c2e8), 0, -0.33, 0));
+    g.add(M(new THREE.CylinderGeometry(0.528, 0.528, 0.34, 48), P(0x8a5cf6), 0, -0.71, 0));
+    const dome = M(new THREE.SphereGeometry(0.52, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), steel(), 0, 0.65, 0); dome.scale.y = 0.5; g.add(dome);
+    g.add(M(new THREE.CylinderGeometry(0.2, 0.22, 0.34, 30), P(0x23262c), 0, 0.98, 0));
+    g.add(M(new THREE.SphereGeometry(0.06, 12, 8), P(0xffffff), 0.2, 1.0, 0));
+    for (const [dx, dy, r, c] of [[0.62, 1.12, 0.2, 0xff4d4d], [1.0, 1.42, 0.16, 0xffc531], [1.02, 0.86, 0.14, 0x2fd06a], [1.4, 1.2, 0.12, 0x2f8cff], [1.42, 1.68, 0.09, 0xff4d9d], [1.72, 0.9, 0.08, 0xffffff]]) g.add(M(new THREE.SphereGeometry(r, 24, 16), P(c), dx, dy, 0.05));
+    g.rotation.set(0.12, -0.35, 0.3);
+  },
+  garage() {
+    g.add(M(new RoundedBoxGeometry(2.1, 1.25, 1.5, 4, 0.06), P(0xfff3dc, { roughness: 0.55 }), 0, -0.4, 0));
+    const tri = new THREE.Shape(); tri.moveTo(-1.3, 0); tri.lineTo(1.3, 0); tri.lineTo(0, 0.9); tri.closePath();
+    g.add(M(new THREE.ExtrudeGeometry(tri, { depth: 1.7, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 }), P(0xe5463b), 0, 0.22, -0.85));
+    g.add(M(new RoundedBoxGeometry(1.45, 0.92, 0.08, 3, 0.03), P(0x9fb1c4, { roughness: 0.4 }), 0, -0.55, 0.76));
+    for (let i = 0; i < 3; i++) g.add(M(new THREE.BoxGeometry(1.4, 0.035, 0.03), P(0x55657a), 0, -0.32 - i * 0.23, 0.81));
+    g.add(M(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 24).rotateX(Math.PI / 2), P(0x7fc4f0), 0, 0.55, 0.9));
+    g.rotation.set(0.2, -0.5, 0);
+  },
+};
+B[name]();
+const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), r = box.getBoundingSphere(new THREE.Sphere()).radius;
+g.position.sub(c);
+const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 100); cam.position.set(0, 0, r / Math.sin(13 * Math.PI / 180) * 0.97); cam.lookAt(0, 0, 0);
+renderer.render(scene, cam); window.done = true;
+</script>
+</body></html>

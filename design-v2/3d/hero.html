@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { buildSky } from './world.js';
+import { mats } from '../cars/kit.js';
+import { CARS } from '../cars/index.js';
+
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 2200), H = +(q.get('h') || 1240);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.setClearColor(0x000000, 0);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer);
+const es = new THREE.Scene(); es.add(buildSky(renderer)); const cd = new THREE.Mesh(new THREE.SphereGeometry(160, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8.6, 7.8) })); cd.position.set(500, 1000, 700); es.add(cd);
+scene.environment = pm.fromScene(es, 0.02, 1, 4000).texture;
+
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+sun.position.set(4, 9, 6); sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 6; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 });
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xbcd9ff, 0x6b5a48, 0.5));
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.55 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+const car = CARS[q.get('car') || 'defender'].build(mats()); scene.add(car);
+
+const views = {
+  hero: { fov: 24, pos: [9.2, 3.3, 8.4], at: [-0.1, 0.92, 0] },
+  rear: { fov: 24, pos: [-9.6, 3.6, 7.4], at: [0.1, 0.92, 0] },
+  side: { fov: 22, pos: [0, 2.2, 15], at: [-0.05, 1.0, 0] },
+};
+const v = views[q.get('view') || 'hero'];
+const cam = new THREE.PerspectiveCamera(v.fov, W / H, 0.1, 200);
+cam.position.set(...v.pos); cam.lookAt(...v.at);
+renderer.render(scene, cam);
+window.done = true;
+</script>
+</body></html>
