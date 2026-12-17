@@ -54,12 +54,12 @@ export function makeKit(M) {
     const m = new THREE.Mesh(new RoundedBoxGeometry(thick, len, width, 3, 0.012), mat);
     m.position.set((p1[0] + p2[0]) / 2 + Math.cos(a) * out, (p1[1] + p2[1]) / 2 + Math.sin(a) * out, 0); m.rotation.z = a; return add(m);
   };
-  // надпись или рисунок на борту: draw(ctx, w, h) рисует на прозрачном canvas
+  // надпись или рисунок: draw(ctx, w, h) рисует на прозрачном canvas; side: 1 — правый борт, -1 — левый, 'f' — перед, 'b' — зад
   const decal = (draw, w, h, x, y, z, side = 1, px = 256) => {
     const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * h / w); draw(c.getContext('2d'), c.width, c.height);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }));
-    m.position.set(x, y, z); if (side < 0) m.rotation.y = Math.PI; car.add(m); return m;
+    m.position.set(x, y, z); if (side === 'f') m.rotation.y = Math.PI / 2; else if (side === 'b') m.rotation.y = -Math.PI / 2; else if (side < 0) m.rotation.y = Math.PI; car.add(m); return m;
   };
   const text = (str, color, font = 'italic 900 100px Arial') => (g, w, h) => {
     g.font = font; const mw = g.measureText(str).width, s = Math.min((w * 0.94) / mw, (h * 0.86) / 100);
