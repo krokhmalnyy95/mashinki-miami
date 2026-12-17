@@ -35,8 +35,8 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
 const car = CARS[q.get('car') || 'defender'].build(mats()); scene.add(car);
 
 const views = {
-  hero: { fov: 24, pos: [9.2, 3.3, 8.4], at: [-0.1, 0.92, 0] },
-  rear: { fov: 24, pos: [-9.6, 3.6, 7.4], at: [0.1, 0.92, 0] },
+  hero: { fov: 24, pos: [9.2, 3.3, 8.4], at: [-0.1, 1.0, 0] },
+  rear: { fov: 24, pos: [-9.6, 3.6, 7.4], at: [0.1, 1.0, 0] },
   side: { fov: 22, pos: [0, 2.2, 15], at: [-0.05, 1.0, 0] },
 };
 const v = views[q.get('view') || 'hero'];

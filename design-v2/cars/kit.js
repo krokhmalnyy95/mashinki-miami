@@ -86,7 +86,7 @@ export function makeKit(M) {
   const wheels = (axles, { r = 0.5, z = 0.9, rim = M.rim, lugs = true, flare = true, flareMat = M.black } = {}) => {
     for (const ax of axles) for (const s of [-1, 1]) {
       const w = wheel(r, rim, lugs); w.position.set(ax, r, s * z); w.userData.front = ax > 0; car.add(w);
-      const well = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.08, r + 0.08, 0.3, 40, 1, false, Math.PI / 2, Math.PI), M.hole); well.rotation.x = Math.PI / 2; well.position.set(ax, r + 0.02, s * z); add(well);
+      const well = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.08, r + 0.08, 0.26, 40, 1, false, Math.PI / 2, Math.PI), M.hole); well.rotation.x = Math.PI / 2; well.position.set(ax, r + 0.02, s * z); add(well);
       if (flare) { const fl = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.14, r + 0.14, 0.24, 40, 1, false, Math.PI / 2, Math.PI), flareMat); fl.rotation.x = Math.PI / 2; fl.position.set(ax, r + 0.02, s * (z + 0.03)); add(fl); }
     }
   };
