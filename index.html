@@ -260,9 +260,9 @@ try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice();}catch(e){}
 let VOX=null,voxBuf={},voxQ=[],voxSrc=null,voxCur=null,voxLast={},voxMiss={};
 function vkey(t){return t.toLowerCase().replace(/[«»"'’ʼ.,!?:;—–…()+\-]/g,' ').replace(/\s+/g,' ').trim();}
 function vsplit(t){return (t.match(/[^.!?…]+[.!?…]*/g)||[t]).map(q=>q.trim()).filter(q=>vkey(q));}
-fetch('voice/index.json').then(r=>r.ok?r.json():null).then(j=>{VOX=j;}).catch(()=>{});
+let VOXPACK=null;fetch('voice/index.json').then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{VOX=j;}).catch(()=>fetch('voice/pack.json').then(r=>r.ok?r.json():null).then(j=>{if(j){VOXPACK=j;VOX={};for(const k in j)VOX[k]=k;}}).catch(()=>{}));
 function voxPreload(){if(!VOX||voxPreload.done||!AC)return;voxPreload.done=1;const keys=Object.keys(VOX);let i=0;const nx=()=>{if(i>=keys.length)return;const k=keys[i++];voxGet(k).finally(()=>setTimeout(nx,15));};for(let j=0;j<3;j++)nx();}
-function voxGet(k){if(voxBuf[k])return voxBuf[k];const f=VOX&&VOX[k];if(!f||!AC)return Promise.reject();voxBuf[k]=fetch('voice/'+f).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>AC.decodeAudioData(b,ok,no)));voxBuf[k].catch(()=>{delete voxBuf[k];});return voxBuf[k];}
+function voxGet(k){if(voxBuf[k])return voxBuf[k];const f=VOX&&VOX[k];if(!f||!AC)return Promise.reject();voxBuf[k]=(VOXPACK?Promise.resolve(Uint8Array.from(atob(VOXPACK[k]),c=>c.charCodeAt(0)).buffer):fetch('voice/'+f).then(r=>r.arrayBuffer())).then(b=>new Promise((ok,no)=>AC.decodeAudioData(b,ok,no)));voxBuf[k].catch(()=>{delete voxBuf[k];});return voxBuf[k];}
 function voxStop(){voxQ=[];if(voxSrc){try{voxSrc.onended=null;voxSrc.stop();}catch(e){}voxSrc=null;}try{speechSynthesis.cancel()}catch(e){}voxCur=null;}
 function voxNext(){if(!voxQ.length){voxCur=null;return;}const seg=voxQ.shift(),k=vkey(seg);
  if(VOX&&VOX[k]&&AC){voxGet(k).then(buf=>{if(voxCur===null)return;const s=AC.createBufferSource();s.buffer=buf;const g=AC.createGain();g.gain.value=1.15;s.connect(g);g.connect(AC.destination);s.onended=()=>{if(voxSrc===s){voxSrc=null;setTimeout(voxNext,120);}};voxSrc=s;s.start();duck(buf.duration);}).catch(()=>voxTTS(seg));}
