@@ -24,6 +24,8 @@ canvas{display:block;touch-action:none;position:fixed;left:0;top:0}#g{display:no
 <script src="three.min.js"></script>
 <script>
 {
+function mmReset(){try{Object.keys(localStorage).forEach(k=>{if(k.indexOf('mm_')===0&&k!=='mm_music')localStorage.removeItem(k);});}catch(e){}}
+try{if(/[?&]reset=1/.test(location.search)){mmReset();history.replaceState(null,'',location.pathname);}}catch(e){}
 const cv=document.getElementById('c');let ctx=cv.getContext('2d');
 let W=0,H=0,U=1,DPR=1,scene=null,btns=[],parts=[];
 const FONT='-apple-system,"SF Pro Rounded",system-ui,sans-serif';
@@ -395,6 +397,7 @@ const Menu={music:true,
   // logo
   {const f1=(P?41:86)*k,f2=(P?34:70)*k,x=(P?18:44)*k,y=(P?56:30)*k;ctx.save();ctx.textAlign='left';ctx.textBaseline='top';ctx.font='900 '+f1+'px '+RUB;ctx.fillStyle='#16356e';ctx.fillText('Машинки',x,y+(P?3:5)*k);ctx.shadowColor='rgba(0,0,0,0.45)';ctx.shadowBlur=(P?10:21)*k;ctx.shadowOffsetY=(P?5:10)*k;ctx.fillStyle='#fff';ctx.fillText('Машинки',x,y);ctx.restore();
    ctx.save();ctx.translate(x+(P?80:170)*k,y+f1-(P?7:14)*k+f2*0.5);ctx.rotate(-5*Math.PI/180);ctx.font=f2+'px Pacifico,cursive';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#8f1150';ctx.fillText('Маямі',0,2*k);ctx.shadowColor='rgba(255,77,157,0.55)';ctx.shadowBlur=(P?11:23)*k;ctx.fillStyle='#ff4d9d';ctx.fillText('Маямі',0,0);ctx.restore();}
+  {const P2=L.P,lx=(P2?18:44)*k,ly=(P2?56:30)*k,lw=(P2?200:420)*k,lh=(P2?80:150)*k;btns.push({x:lx,y:ly,w:lw,h:lh,cb:()=>{const n=performance.now();this.lt=(this.lt||[]).filter(t=>n-t<2500);this.lt.push(n);if(this.lt.length>=5){this.lt=[];setTimeout(()=>{if(confirm('Скинути весь прогрес гри? Зірочки, машинки й завдання почнуться спочатку.')){mmReset();location.reload();}},50);}}});}
   // stars + music
   {const e=(P?16:30)*k,t=(P?56:30)*k,sR=L.sR;if(!P){gBtn(W-e-sR,t+sR,sR,k,DVI.music,()=>toggleMusic(),'#e84d8a',sR*0.94);starPill(W-e-sR*2-12*k,t,L.pillH,L.pillF,k);}else{starPill(W-e,t,L.pillH,L.pillF,k);gBtn(W-e-sR,t+L.pillH+10*k+sR,sR,k,DVI.music,()=>toggleMusic(),'#e84d8a',sR*0.94);}}
   // car picker
@@ -2153,7 +2156,7 @@ function build3D(){const T=THREE;
  const hemi=new T.HemisphereLight('#e2ecff','#a89c88',DV2.hemi);sc.add(hemi);const winMats=[],glassMats=[];const nwT=[0,1].map(()=>cTex(128,128,(x)=>{x.fillStyle='#000';x.fillRect(0,0,128,128);for(let c=0;c<2;c++){x.fillStyle=Math.random()<0.75?'#ffd27a':'#000';x.fillRect(14+c*64,30,36,48);}}));
  const sun=new T.DirectionalLight('#fff0d8',DV2.sun);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);const sh=sun.shadow.camera;sh.left=-40;sh.right=40;sh.top=40;sh.bottom=-40;sh.near=1;sh.far=260;sun.shadow.bias=-0.0012;sun.shadow.normalBias=0.09;sc.add(sun);sc.add(sun.target);
  const glowT=cTex(256,256,(x,w,h)=>{const g=x.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,255,250,1)');g.addColorStop(0.07,'rgba(255,252,240,0.95)');g.addColorStop(0.22,'rgba(255,245,220,0.3)');g.addColorStop(1,'rgba(255,240,210,0)');x.fillStyle=g;x.fillRect(0,0,w,h);});const sunGlow=new T.Sprite(new T.SpriteMaterial({map:glowT,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending,toneMapped:false}));sunGlow.scale.set(190,190,1);sc.add(sunGlow);
- {const ct=dCloudTex(),cg=new T.Group(),R2=seeded(31);for(let i=0;i<26;i++){const a=R2()*Math.PI*2,el=0.06+R2()*0.32,r=560,s2=110+R2()*150;const sp=new T.Sprite(new T.SpriteMaterial({map:ct,transparent:true,depthWrite:false,fog:false,opacity:0.96}));sp.position.set(Math.cos(a)*r*Math.cos(el),r*Math.sin(el),Math.sin(a)*r*Math.cos(el));sp.scale.set(s2,s2*0.46,1);sp.renderOrder=-1;cg.add(sp);}skyMesh.add(cg);skyMesh.userData.clouds=cg;}
+ {const ct=dCloudTex(),cg=new T.Group(),R2=seeded(31);for(let i=0;i<26;i++){const a=R2()*Math.PI*2,el=0.06+R2()*0.32,r=560,s2=110+R2()*150;const sp=new T.Sprite(new T.SpriteMaterial({map:ct,transparent:true,depthWrite:false,fog:false,opacity:0.96}));sp.position.set(Math.cos(a)*r*Math.cos(el),r*Math.sin(el),Math.sin(a)*r*Math.cos(el));sp.scale.set(s2,s2*0.46,1);sp.renderOrder=-1;cg.add(sp);}cg.visible=false;skyMesh.userData.clouds=null;}
  const far=new T.Mesh(new T.PlaneGeometry(3000,3000),new T.MeshLambertMaterial({color:'#b7b09f'}));far.rotation.x=-Math.PI/2;far.position.y=-0.08;sc.add(far);
  const at=asphaltTex();at.wrapS=at.wrapT=T.RepeatWrapping;at.repeat.set(52,52);at.anisotropy=Math.min(8,ren.capabilities.getMaxAnisotropy());
  const asp=new T.Mesh(new T.PlaneGeometry(2*CE+40,2*CE+40),new T.MeshStandardMaterial({map:at,roughness:0.9,metalness:0,envMap:getEnv(),envMapIntensity:0.35}));
