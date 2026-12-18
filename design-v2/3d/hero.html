@@ -19,7 +19,14 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const pm = new THREE.PMREMGenerator(renderer);
-const es = new THREE.Scene(); es.add(buildSky(renderer)); const cd = new THREE.Mesh(new THREE.SphereGeometry(160, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8.6, 7.8) })); cd.position.set(500, 1000, 700); es.add(cd);
+const es = new THREE.Scene(); es.add(buildSky(renderer));
+const cd = new THREE.Mesh(new THREE.SphereGeometry(160, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8.6, 7.8) })); cd.position.set(500, 1000, 700); es.add(cd);
+{ // «студия»: земля и кольцо домов и зелени, чтобы в краске и стёклах было что отражать
+  const gd = new THREE.Mesh(new THREE.CircleGeometry(900, 40), new THREE.MeshBasicMaterial({ color: 0x77736b })); gd.rotation.x = -Math.PI / 2; gd.position.y = -1; es.add(gd);
+  const cols = [0xf1eadc, 0xf2c4a6, 0xb9e0cf, 0xf1b7c1, 0xb9d7ee, 0xf3e0a2];
+  for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2, hgt = 10 + ((i * 7) % 5) * 4, m = new THREE.Mesh(new THREE.BoxGeometry(22, hgt, 22), new THREE.MeshBasicMaterial({ color: cols[i % 6] })); m.position.set(Math.cos(a) * 75, hgt / 2 - 1, Math.sin(a) * 75); m.rotation.y = -a; es.add(m);
+    const t = new THREE.Mesh(new THREE.SphereGeometry(5, 10, 8), new THREE.MeshBasicMaterial({ color: 0x3f8a36 })); t.position.set(Math.cos(a + 0.14) * 48, 9, Math.sin(a + 0.14) * 48); es.add(t); }
+}
 scene.environment = pm.fromScene(es, 0.02, 1, 4000).texture;
 
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);

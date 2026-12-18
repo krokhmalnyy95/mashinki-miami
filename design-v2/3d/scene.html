@@ -46,6 +46,9 @@ scene.add(sun);
 scene.add(new THREE.HemisphereLight(0xe2ecff, 0xa89c88, 0.5));
 
 buildWorld(scene, { plaza: view.startsWith('menu') });
+// отражения: снимаем окружение прямо с улицы (дома, пальмы, небо) из точки, где стоит машина
+{ scene.position.set(-CAR.x, -1.3, -CAR.z); scene.updateMatrixWorld(true);
+  const envWorld = pm.fromScene(scene, 0, 0.1, 3000).texture; scene.position.set(0, 0, 0); scene.updateMatrixWorld(true); scene.environment = envWorld; }
 const car = CARS[q.get('car') || 'defender'].build(mats()); car.position.copy(CAR); scene.add(car);
 if (view === 'menuL' || view === 'menuP') { // steer the front wheels a little for a hero pose
   car.children.filter((o) => o.userData.wheel && o.userData.front).forEach((w) => { w.rotation.y = -0.24; });

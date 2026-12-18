@@ -14,5 +14,5 @@ export const CARS = {
   police: { name: 'Поліція', build: buildPolice },
   firetruck: { name: 'Пожежна', build: buildFiretruck },
   ambulance: { name: 'Швидка', build: buildAmbulance },
-  bronco: { name: 'Помаранчевий джип', build: buildBronco },
+  bronco: { name: 'Бронко', build: buildBronco },
 };

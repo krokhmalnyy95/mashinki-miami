@@ -34,6 +34,8 @@
 - Цвет: `texture.colorSpace = SRGBColorSpace` → в r128 `texture.encoding = THREE.sRGBEncoding`,
   и `renderer.outputEncoding = THREE.sRGBEncoding`.
 - `PMREMGenerator.fromScene`, `MeshPhysicalMaterial.clearcoat`, `ACESFilmicToneMapping`, `PCFSoftShadowMap` в r128 есть.
+- Кузова машинок (`cars/kit.js`, функция `shell`) используют `toCreasedNormals` из `BufferGeometryUtils` (появилась в r145)
+  и `bevelOffset` у `ExtrudeGeometry`. Для r128 функцию `toCreasedNormals` нужно скопировать из r160 — она самостоятельная.
 
 Можно либо перенести код на r128 с этими поправками, либо обновить игру до r160 — на усмотрение разработки;
 главное, чтобы итог совпал с `renders/`.
@@ -43,7 +45,8 @@
 - Рендер: `ACESFilmicToneMapping`, exposure 1.12, sRGB, `PCFSoftShadowMap`.
 - Солнце: `DirectionalLight(0xfff0d8, 3.5)`, высоко и сбоку; тень следует за машиной.
   `HemisphereLight(0xe2ecff, 0xa89c88, 0.5)`.
-- Отражения: `scene.environment` = PMREM из неба (`buildSky`) + яркая «карточка» солнца. Без этого кузов и стёкла плоские.
+- Отражения: `scene.environment` снимается прямо с улицы (`pmrem.fromScene(scene)` из точки, где стоит машина) — в краске и стёклах
+  отражаются дома, пальмы и небо. Достаточно снять один раз при входе в район (или изредка обновлять). Без этого кузов и стёкла плоские.
 - Туман: `Fog(0xd6e4ef, 140, 900)`.
 - Краска кузова: `MeshPhysicalMaterial` c `clearcoat: 1`.
 - Камера в городе, iPad: fov 52, позади машины 11.2 м, высота 2.8, смотрит на точку 8.8 м впереди на высоте 1.9.
