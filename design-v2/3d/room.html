@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mats } from '../cars/kit.js';
 import { CARS } from '../cars/index.js';
-import { buildWash, buildRepair, dress, buildGarage, buildTuning, ring, driver, BAY } from './rooms.js';
+import { buildWash, buildRepair, dress, buildGarage, buildTuning, ring, driver, BAY, engineBay, fuelDoor } from './rooms.js';
 
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1600), H = +(q.get('h') || 1100), P = (q.get('view') || 'L') === 'P', room = q.get('room') || 'wash';
@@ -38,7 +38,7 @@ if (room === 'garage') { // машины в ряд носом к зрителю;
   if (P) { cam.position.set(cx + 0.9, 5.6, 14.5); cam.lookAt(cx, -0.6, 0); } else { cam.position.set(cx + 4.4, 6.6, 15.5); cam.lookAt(cx + 3.6, 0.2, 0); }
   cam.updateMatrixWorld(); tops.forEach(([x, y], i) => { anch['car' + (i + 1)] = pr(x, y + 0.5, 0); });
 } else if (room === 'tune') {
-  scene.background = new THREE.Color(0x0e1120); buildTuning(scene);
+  scene.background = new THREE.Color(0x0e1120); buildTuning(scene, P ? { signY: 3.7, signS: 0.5 } : { signY: 4.25, signS: 0.6 });
   key.intensity = 2.8; scene.add(key); scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x4a3a6a, 1.25)); envFrom(1.4);
   const c = CARS[q.get('car') || 'defender'].build(mats()); c.position.y = 0.3; c.rotation.y = P ? -0.5 : -0.6; scene.add(c);
   const bb = new THREE.Box3().setFromObject(c), L = bb.max.x - bb.min.x;
@@ -52,11 +52,22 @@ if (room === 'garage') { // машины в ряд носом к зрителю;
   const car = CARS[id].build(mats()); if (!wash) car.position.y = lift + 0.11; scene.add(car);
   if (room !== 'task') scene.add(dress(car, wash ? { foam: [-1, 0.2], mud: [0.2, 1] } : { foam: [9, 9], mud: [-1, 1], n: 420 }));
   const bb = new THREE.Box3().setFromObject(car), c = bb.getCenter(new THREE.Vector3()), L = bb.max.x - bb.min.x;
-  if (room === 'task') { // задание «колесо»: крупно переднее колесо
-    const wx = bb.max.x - L * 0.2, wy = bb.min.y + 0.45, wz = bb.max.z;
-    cam = new THREE.PerspectiveCamera(P ? 50 : 34, W / H, 0.1, 200);
-    cam.position.set(wx + (P ? 0.2 : 0.9), wy + 0.5, wz + (P ? 4.3 : 4.2)); cam.lookAt(wx + (P ? 0 : 0.9), wy + (P ? -0.75 : -0.1), wz);
-    cam.updateMatrixWorld(); anch = { wheel: pr(wx, wy, wz), wheelTop: pr(wx, wy + 0.46, wz) };
+  if (room === 'task') { // задания ремонта: камера у нужного места машины (part)
+    const part = q.get('part') || 'wheel', Hh = bb.max.y - bb.min.y, ray = new THREE.Raycaster(), meshes = []; car.updateMatrixWorld(true); car.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    const surf = (x, z) => { ray.set(new THREE.Vector3(x, 20, z), new THREE.Vector3(0, -1, 0)); const h = ray.intersectObjects(meshes, false)[0]; return h ? h.point.y : bb.max.y; };
+    const sideZ = (x, y) => { ray.set(new THREE.Vector3(x, y, 20), new THREE.Vector3(0, 0, -1)); const h = ray.intersectObjects(meshes, false)[0]; return h ? h.point.z : bb.max.z; };
+    let t, look, pos;
+    if (part === 'hood') { const hx = bb.max.x - L * 0.19, hy = surf(hx, 0); const a = engineBay(scene, hx, hy, car.children[0].material); t = [hx, hy + 0.2, 0];
+      pos = P ? [hx + 0.5, hy + 3.0, 3.0] : [hx + 1.3, hy + 2.3, 3.2]; look = P ? [hx, hy - 0.75, 0] : [hx + 0.75, hy + 0.05, 0]; cam = new THREE.PerspectiveCamera(P ? 50 : 34, W / H, 0.1, 200);
+      cam.position.set(...pos); cam.lookAt(...look); cam.updateMatrixWorld(); anch = { oil: pr(...a.oil), battery: pr(...a.battery), plugs: pr(...a.plugs) };
+    } else {
+      if (part === 'wheel') { t = [bb.max.x - L * 0.2, bb.min.y + 0.45, bb.max.z]; pos = [t[0] + (P ? 0.2 : 0.9), t[1] + 0.5, t[2] + (P ? 4.3 : 4.2)]; look = [t[0] + (P ? 0 : 0.9), t[1] + (P ? -0.75 : -0.1), t[2]]; }
+      if (part === 'light') { const y = bb.min.y + Hh * 0.47; t = [bb.max.x, y, bb.max.z * 0.62]; pos = [t[0] + (P ? 3.0 : 3.1), y + 0.8, t[2] + (P ? 2.2 : 2.6)]; look = [t[0] - (P ? 0 : 0.5), y + (P ? -0.75 : -0.1), t[2] - (P ? 0 : 0.6)]; }
+      if (part === 'fuel') { const x = bb.min.x + L * 0.14, y = bb.min.y + Hh * 0.5, z = sideZ(x, y); fuelDoor(scene, x, y, z); t = [x, y, z]; pos = [x - (P ? 0.2 : 0.8), y + 0.6, z + (P ? 4.0 : 4.0)]; look = [x + (P ? 0 : 0.9), y + (P ? -0.75 : -0.1), z]; }
+      if (part === 'door') { const x = c.x - L * 0.02, y = bb.min.y + Hh * 0.4, z = sideZ(x, y); t = [x, y, z]; pos = [x + (P ? 0.3 : 0.9), y + 0.7, z + (P ? 4.4 : 4.3)]; look = [x + (P ? 0 : 0.9), y + (P ? -0.8 : -0.1), z]; }
+      cam = new THREE.PerspectiveCamera(P ? 50 : 34, W / H, 0.1, 200); cam.position.set(...pos); cam.lookAt(...look); cam.updateMatrixWorld();
+      anch = { t: pr(...t), up: pr(t[0], t[1] + 0.46, t[2]) };
+    }
   } else {
     cam = new THREE.PerspectiveCamera(P ? 46 : 30, W / H, 0.1, 200);
     const dist = P ? L * 3.15 : L * 2.4, ang = P ? 0.3 : 0.5;

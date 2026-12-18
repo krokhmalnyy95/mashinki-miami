@@ -133,7 +133,7 @@ export function driver(scene, x, z) {
 }
 
 // ---------- ТЮНИНГ: тёмная студия, круг с неоном, неоновые трубки и вывеска
-export function buildTuning(scene, R = rng(21)) {
+export function buildTuning(scene, opts = {}, R = rng(21)) {
   const K = kit(scene), { box, cyl, add } = K;
   const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(60, 40), std({ color: 0x1c2136, roughness: 0.25, metalness: 0.5 })), false); floor.rotation.x = -Math.PI / 2;
   const wall = add(new THREE.Mesh(new THREE.PlaneGeometry(60, 14), std({ color: 0x262d4d, roughness: 0.8 })), false); wall.position.set(0, 7, -7);
@@ -143,7 +143,24 @@ export function buildTuning(scene, R = rng(21)) {
   const rg2 = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.05, 8, 80), neon(0x3ad6ff)); rg2.rotation.x = Math.PI / 2; rg2.position.y = 0.03; K.g.add(rg2);
   [[-8, 0x3ad6ff], [-5.2, 0xff4d9d], [5.2, 0x3ad6ff], [8, 0xff4d9d], [-11, 0xffd21f], [11, 0xffd21f]].forEach(([x, c]) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 9, 10), neon(c)); t.position.set(x, 5.2, -6.8); K.g.add(t); });
   const sign = ctex(1024, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.font = '900 190px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#ff4d9d'; g.shadowBlur = 44; g.fillStyle = '#ffe3f0'; g.fillText('ТЮНІНГ', w / 2, h / 2 + 10); g.fillText('ТЮНІНГ', w / 2, h / 2 + 10); });
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: sign, transparent: true })); sg.position.set(0, 4.9, -6.9); K.g.add(sg);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: sign, transparent: true })); sg.position.set(0, opts.signY ?? 4.9, -6.9); sg.scale.setScalar(opts.signS ?? 1); K.g.add(sg);
   for (const [x, c] of [[-7, 0xff4d9d], [7, 0x3ad6ff]]) { const l = new THREE.PointLight(c, 60, 30); l.position.set(x, 4, 3); scene.add(l); }
   return K.g;
 }
+
+// моторный отсек под открытым капотом (для заданий «мастило», «акумулятор», «свічки») и лючок бака
+export function engineBay(scene, hx, hy, paint) {
+  const g = new THREE.Group(), b = (w, h, d, c, x, y, z, r = 0.02, o = {}) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), std({ color: c, roughness: 0.6, ...o })); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  const cy = (r, h, c, x, y, z, o = {}) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), std({ color: c, roughness: 0.5, ...o })); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  b(1.3, 0.08, 1.46, 0x1b1f26, 0, 0.02, 0, 0.03);                                   // дно отсека
+  b(0.7, 0.2, 0.62, 0x596270, 0.05, 0.14, -0.1, 0.05, { metalness: 0.6, roughness: 0.35 });   // мотор
+  for (let i = 0; i < 4; i++) { cy(0.045, 0.16, 0xf4f4f4, -0.19 + i * 0.16, 0.3, -0.1); cy(0.03, 0.06, 0x2a9d8f, -0.19 + i * 0.16, 0.4, -0.1); }   // свечи
+  cy(0.11, 0.1, 0xffd21f, 0.36, 0.26, 0.3); cy(0.05, 0.05, 0x1b1f26, 0.36, 0.33, 0.3);         // жёлтая крышка масла
+  b(0.42, 0.3, 0.3, 0x1b1f26, -0.34, 0.2, 0.44, 0.04); cy(0.045, 0.08, 0xe5383b, -0.46, 0.38, 0.44); cy(0.045, 0.08, 0x3a86ff, -0.22, 0.38, 0.44); // аккумулятор
+  cy(0.13, 0.22, 0x9fd8f5, 0.4, 0.16, -0.5, { transparent: true, opacity: 0.8 });               // бачок
+  const lid = b(1.3, 0.05, 1.5, 0x000000, 0, 0, 0, 0.02); lid.material = paint; lid.geometry.translate(0.65, 0, 0); lid.position.set(-0.68, 0.06, 0); lid.rotation.z = 2.05;   // капот поднят
+  g.position.set(hx, hy, 0); scene.add(g);
+  return { oil: [hx + 0.36, hy + 0.34, 0.3], battery: [hx - 0.34, hy + 0.36, 0.44], plugs: [hx + 0.05, hy + 0.42, -0.1] };
+}
+export function fuelDoor(scene, x, y, z) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.03, 28), std({ color: 0x15171b, roughness: 0.5 })); m.rotation.x = Math.PI / 2; m.position.set(x, y, z + 0.01); scene.add(m);
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 20), std({ color: 0xffd21f, roughness: 0.4 })); c.rotation.x = Math.PI / 2; c.position.set(x, y, z + 0.03); scene.add(c); }
