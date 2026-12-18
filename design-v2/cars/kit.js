@@ -103,7 +103,7 @@ export function makeKit(M) {
       }
       tris = out; if (!split) break;
     }
-    const v = []; for (const t of tris) for (const [x, y] of t) v.push(x, y, s * (HW(x, y) + eps));
+    const v = []; for (const t of tris) for (const [x, y] of (s < 0 ? [t[0], t[2], t[1]] : t)) v.push(x, y, s * (HW(x, y) + eps)); // на левом борту обход обратный, чтобы деталь смотрела наружу
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; car.add(m); return m;
   };

@@ -6,6 +6,7 @@ import { buildPolice } from './police.js';
 import { buildFiretruck } from './firetruck.js';
 import { buildAmbulance } from './ambulance.js';
 import { buildBronco } from './bronco.js';
+import { buildMama } from './mama.js';
 
 export const CARS = {
   defender: { name: 'Ровер Девіда', build: buildDefender },
@@ -15,4 +16,5 @@ export const CARS = {
   firetruck: { name: 'Пожежна', build: buildFiretruck },
   ambulance: { name: 'Швидка', build: buildAmbulance },
   bronco: { name: 'Бронко', build: buildBronco },
+  mama: { name: 'Мама', build: buildMama },
 };
