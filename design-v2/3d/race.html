@@ -1,0 +1,59 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Кадр гонки: ?track=beach|miami|hills|snow & view=raceL|raceP|startL|startP|thumb
+import * as THREE from 'three';
+import { mats } from '../cars/kit.js';
+import { CARS } from '../cars/index.js';
+import { buildRace, raceSky, TRACKS } from './race.js';
+
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1600), H = +(q.get('h') || 1100), view = q.get('view') || 'raceL', id = q.get('track') || 'beach';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+document.body.appendChild(renderer.domElement);
+
+const th = TRACKS[id], scene = new THREE.Scene();
+scene.fog = new THREE.Fog(...th.fog); scene.add(raceSky(th));
+const T = buildRace(scene, id);
+const S0 = { beach: 0.3, miami: 0.21, hills: 0.085, snow: 0.3 }[id] * T.len + (+(q.get('ds') || 0));   // где стоит машина игрока
+const start = view.startsWith('start'), thumb = view === 'thumb';
+const f0 = T.frame(S0), me = T.at(S0, 0);
+
+// свет: солнце задано относительно направления движения (вперёд, вверх, вправо)
+const sd = new THREE.Vector3().addScaledVector(f0.dir, th.sun[0]).addScaledVector(new THREE.Vector3(0, 1, 0), th.sun[1]).addScaledVector(f0.right, th.sun[2]).normalize();
+const sun = new THREE.DirectionalLight(th.sunCol, th.sunI);
+sun.position.copy(me).addScaledVector(sd, 120); sun.target.position.copy(me); scene.add(sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 3; sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.09;
+const SS = thumb ? 130 : 90; Object.assign(sun.shadow.camera, { left: -SS, right: SS, top: SS, bottom: -SS, near: 1, far: 320 });
+scene.add(sun); scene.add(new THREE.HemisphereLight(...th.hemi));
+
+// предметы перед игроком
+if (start) { T.arch(S0 + 30, 'СТАРТ', th.col); T.checker(S0 + 26); }
+else {
+  T.items.stars(S0 + 20, 0); T.items.boost(S0 + 34, -1); T.items.arrow(S0 + 58, 0, 1); T.items.barrels(S0 + 84, 0);
+  T.items.stars(S0 + 104, 1); T.items.ramp(S0 + 128, -1); T.items.puddle(S0 + 150, 0); T.arch(S0 + 210, 'МАШИНКИ', th.col);
+}
+// отражения — с самой трассы
+const pm = new THREE.PMREMGenerator(renderer);
+{ scene.position.set(-me.x, -me.y - 1.3, -me.z); scene.updateMatrixWorld(true); const e = pm.fromScene(scene, 0, 0.1, 3000).texture; scene.position.set(0, 0, 0); scene.updateMatrixWorld(true); scene.environment = e; }
+
+// машины: игрок и семья
+const put = (car, s, lane, name, col) => { const c = CARS[car].build(mats()); T.place(c, s, lane, 0, true); if (name) { const bb = new THREE.Box3().setFromObject(c); T.tag(name, col, s, lane, bb.max.y - T.at(s, 0).y + 1.5); } return c; };
+if (start) { put('defender', S0, 0); put('gladiator', S0 + 8, -1, 'ТАТО', '#2a9d8f'); put('mama', S0 + 8, 1, 'МАМА', '#e2387c'); put('firetruck', S0 + 19, 0); }
+else { put('defender', S0, 0); put('gladiator', S0 + 11, -1, 'ТАТО', '#2a9d8f'); put('mama', S0 + 24, 1, 'МАМА', '#e2387c'); put('firetruck', S0 + 52, -1); }
+
+const P = view.endsWith('P'), up = new THREE.Vector3(0, 1, 0);
+const cam = new THREE.PerspectiveCamera(thumb ? 42 : P ? 70 : 55, W / H, 0.1, 4000);
+if (thumb) { cam.position.copy(T.at(S0 - 34, -T.OUT * 30, 30)); cam.lookAt(T.at(S0 + 50, T.OUT * 8, 0)); }
+else if (start) { cam.position.copy(T.at(S0 - (P ? 14 : 15), 0, P ? 8.2 : 6.6)); cam.lookAt(T.at(S0 + 17, 0, P ? 0.2 : 1.6)); }
+else { cam.position.copy(T.at(S0 - (P ? 12.5 : 13.5), 0, P ? 7.6 : 6.4)); cam.lookAt(T.at(S0 + 17, 0, P ? -0.5 : -1.3)); }
+renderer.render(scene, cam);
+window.done = true;
+</script>
+</body></html>

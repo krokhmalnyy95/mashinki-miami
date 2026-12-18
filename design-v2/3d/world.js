@@ -1,14 +1,93 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function ctex(w, h, draw) {
+export function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+export function ctex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
-function speckle(g, w, h, n, R, a = 0.08) {
+export function speckle(g, w, h, n, R, a = 0.08) {
   for (let i = 0; i < n; i++) { const v = (R() * 255) | 0; g.fillStyle = `rgba(${v},${v},${v},${a * R()})`; g.fillRect(R() * w, R() * h, 1 + R() * 2.2, 1 + R() * 2.2); }
 }
+
+// Пальма: palmKit(R) → (высота) => Group. Используется и на улице, и на гоночных трассах.
+export function palmKit(R) {
+  const trunkTex = ctex(64, 128, (g, w, h) => {
+    g.fillStyle = '#8b7b68'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 8) { g.fillStyle = 'rgba(50,38,28,0.45)'; g.fillRect(0, y, w, 2); g.fillStyle = 'rgba(255,240,215,0.12)'; g.fillRect(0, y + 3, w, 2); }
+    speckle(g, w, h, 900, R, 0.25);
+  });
+  trunkTex.wrapS = trunkTex.wrapT = THREE.RepeatWrapping; trunkTex.repeat.set(1, 7);
+  const trunkMat = new THREE.MeshStandardMaterial({ map: trunkTex, roughness: 0.95 });
+  const frondTex = ctex(512, 160, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.lineCap = 'round';
+    for (let i = 0; i < 74; i++) {
+      const t = i / 74, x = 10 + t * (w - 30), L = (h / 2 - 4) * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.55)), 0.8) * (0.86 + R() * 0.14);
+      const gcol = `rgb(${40 + R() * 40 | 0},${105 + R() * 60 | 0},${30 + R() * 25 | 0})`;
+      g.strokeStyle = gcol; g.lineWidth = 4.2;
+      for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x, h / 2); g.quadraticCurveTo(x + 10, h / 2 + s * L * 0.5, x + 22, h / 2 + s * L); g.stroke(); }
+    }
+    g.strokeStyle = '#6f8a3a'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w - 12, h / 2); g.stroke();
+  });
+  const frondMat = new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.65 });
+  const frondDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: frondTex, alphaTest: 0.3 });
+  const frondGeo = (len, wid, droop) => {
+    const g = new THREE.PlaneGeometry(len, wid, 12, 4); g.translate(len / 2, 0, 0); g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const t = p.getX(i) / len, z = p.getZ(i); p.setY(i, len * (0.1 * t - droop * t * t) - Math.abs(z) * 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.1))); }
+    g.computeVertexNormals(); return g;
+  };
+  const fg = [frondGeo(3.6, 1.5, 0.55), frondGeo(4.1, 1.6, 0.8), frondGeo(3.1, 1.3, 0.35)];
+  return (h) => {
+    const g = new THREE.Group(), lean = (R() - 0.5) * 1.6, ang = R() * Math.PI * 2;
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(lean * 0.15, h * 0.4, 0), new THREE.Vector3(lean * 0.55, h * 0.75, 0), new THREE.Vector3(lean, h, 0)]);
+    const tr = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.19, 10), trunkMat); tr.castShadow = true; g.add(tr);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), trunkMat); bulb.position.set(lean, h - 0.1, 0); bulb.scale.y = 1.25; g.add(bulb);
+    const n = 20;
+    for (let i = 0; i < n; i++) {
+      const tier = i / n, f = new THREE.Mesh(fg[tier < 0.35 ? 1 : tier < 0.75 ? 0 : 2], frondMat);
+      f.customDepthMaterial = frondDepth; f.castShadow = true;
+      f.position.set(lean, h + 0.15, 0); f.rotation.order = 'YZX';
+      f.rotation.y = i * 2.399 + R() * 0.3; f.rotation.z = -0.5 + tier * 1.55 + (R() - 0.5) * 0.15; f.rotation.x = (R() - 0.5) * 0.5;
+      const sc = 0.9 + R() * 0.25; f.scale.setScalar(sc); g.add(f);
+    }
+    g.rotation.y = ang; return g;
+  };
+}
+
+// Фасад дома картинкой: цвет стены, цвет акцента, этажи, число окон в ряд.
+export function facadeTex(R, color, accent, floors, bays) {
+  return ctex(768, 512, (g, w, h) => {
+    g.fillStyle = color; g.fillRect(0, 0, w, h);
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0.10)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    speckle(g, w, h, 26000, R, 0.07);
+    const fh = h / floors, bw = w / bays;
+    g.fillStyle = '#f6f3ec'; g.fillRect(0, 0, w, Math.max(8, fh * 0.07));
+    g.fillStyle = accent; g.fillRect(0, Math.max(8, fh * 0.07), w, Math.max(4, fh * 0.03));
+    const ao = g.createLinearGradient(0, fh * 0.1, 0, fh * 0.32); ao.addColorStop(0, 'rgba(0,0,0,0.22)'); ao.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = ao; g.fillRect(0, fh * 0.1, w, fh * 0.22);
+    const glass = (x, y, ww, hh) => {
+      const q = g.createLinearGradient(x, y, x + ww, y + hh); q.addColorStop(0, '#7d9db4'); q.addColorStop(0.5, '#3d5466'); q.addColorStop(1, '#2a3b48');
+      g.fillStyle = '#f7f5ef'; g.fillRect(x - 4, y - 4, ww + 8, hh + 8); g.fillStyle = q; g.fillRect(x, y, ww, hh);
+      g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.moveTo(x, y + hh * 0.7); g.lineTo(x + ww * 0.5, y); g.lineTo(x + ww * 0.75, y); g.lineTo(x, y + hh); g.fill();
+    };
+    for (let f = 0; f < floors; f++) {
+      const y0 = f * fh, ground = f === floors - 1;
+      for (let b = 0; b < bays; b++) {
+        const x0 = b * bw;
+        if (ground) {
+          glass(x0 + bw * 0.08, y0 + fh * 0.34, bw * 0.84, fh * 0.6);
+          g.fillStyle = b % 2 ? accent : '#fbfaf6'; g.fillRect(x0 + bw * 0.04, y0 + fh * 0.14, bw * 0.92, fh * 0.16);
+          g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x0 + bw * 0.04, y0 + fh * 0.30, bw * 0.92, 5);
+        } else {
+          glass(x0 + bw * 0.2, y0 + fh * 0.28, bw * 0.6, fh * 0.5);
+          g.fillStyle = '#fbfaf6'; g.fillRect(x0 + bw * 0.1, y0 + fh * 0.84, bw * 0.8, fh * 0.07);
+          g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(x0 + bw * 0.1, y0 + fh * 0.91, bw * 0.8, 4);
+        }
+      }
+    }
+  });
+}
+export const PAL = ['#f1eadc', '#f2c4a6', '#b9e0cf', '#f1b7c1', '#b9d7ee', '#f3e0a2', '#f7d9c4', '#cfe6c8'], ACC = ['#c9566a', '#2f8f8a', '#d9953f', '#3e6fa8', '#f6f3ec', '#f6f3ec', '#8a5a44'];
 
 export function buildSky(renderer) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.ShaderMaterial({
@@ -79,35 +158,7 @@ export function buildWorld(scene, opts = {}, R = rng(7)) {
   // ---------- buildings
   const pal = ['#f1eadc', '#f2c4a6', '#b9e0cf', '#f1b7c1', '#b9d7ee', '#f3e0a2', '#f7d9c4', '#cfe6c8'];
   const acc = ['#c9566a', '#2f8f8a', '#d9953f', '#3e6fa8', '#f6f3ec', '#f6f3ec', '#8a5a44'];
-  const facade = (color, accent, floors, bays) => ctex(768, 512, (g, w, h) => {
-    g.fillStyle = color; g.fillRect(0, 0, w, h);
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0.10)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    speckle(g, w, h, 26000, R, 0.07);
-    const fh = h / floors, bw = w / bays;
-    g.fillStyle = '#f6f3ec'; g.fillRect(0, 0, w, Math.max(8, fh * 0.07));
-    g.fillStyle = accent; g.fillRect(0, Math.max(8, fh * 0.07), w, Math.max(4, fh * 0.03));
-    const ao = g.createLinearGradient(0, fh * 0.1, 0, fh * 0.32); ao.addColorStop(0, 'rgba(0,0,0,0.22)'); ao.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = ao; g.fillRect(0, fh * 0.1, w, fh * 0.22);
-    const glass = (x, y, ww, hh) => {
-      const q = g.createLinearGradient(x, y, x + ww, y + hh); q.addColorStop(0, '#7d9db4'); q.addColorStop(0.5, '#3d5466'); q.addColorStop(1, '#2a3b48');
-      g.fillStyle = '#f7f5ef'; g.fillRect(x - 4, y - 4, ww + 8, hh + 8); g.fillStyle = q; g.fillRect(x, y, ww, hh);
-      g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.moveTo(x, y + hh * 0.7); g.lineTo(x + ww * 0.5, y); g.lineTo(x + ww * 0.75, y); g.lineTo(x, y + hh); g.fill();
-    };
-    for (let f = 0; f < floors; f++) {
-      const y0 = f * fh, ground = f === floors - 1;
-      for (let b = 0; b < bays; b++) {
-        const x0 = b * bw;
-        if (ground) {
-          glass(x0 + bw * 0.08, y0 + fh * 0.34, bw * 0.84, fh * 0.6);
-          g.fillStyle = b % 2 ? accent : '#fbfaf6'; g.fillRect(x0 + bw * 0.04, y0 + fh * 0.14, bw * 0.92, fh * 0.16);
-          g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x0 + bw * 0.04, y0 + fh * 0.30, bw * 0.92, 5);
-        } else {
-          glass(x0 + bw * 0.2, y0 + fh * 0.28, bw * 0.6, fh * 0.5);
-          g.fillStyle = '#fbfaf6'; g.fillRect(x0 + bw * 0.1, y0 + fh * 0.84, bw * 0.8, fh * 0.07);
-          g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(x0 + bw * 0.1, y0 + fh * 0.91, bw * 0.8, 4);
-        }
-      }
-    }
-  });
+  const facade = (color, accent, floors, bays) => facadeTex(R, color, accent, floors, bays);
   const roofMat = new THREE.MeshStandardMaterial({ color: 0xc8c4bb, roughness: 1 });
   // ---------- крыши (видны с камеры «згори»): бортик, цветное покрытие, кондиционеры, панели. Свой генератор Q, чтобы улица не менялась.
   const Q = rng(99);
@@ -173,47 +224,8 @@ export function buildWorld(scene, opts = {}, R = rng(7)) {
   if (opts.far) backBlocks();
 
   // ---------- palms
-  const trunkTex = ctex(64, 128, (g, w, h) => {
-    g.fillStyle = '#8b7b68'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 8) { g.fillStyle = 'rgba(50,38,28,0.45)'; g.fillRect(0, y, w, 2); g.fillStyle = 'rgba(255,240,215,0.12)'; g.fillRect(0, y + 3, w, 2); }
-    speckle(g, w, h, 900, R, 0.25);
-  });
-  trunkTex.wrapS = trunkTex.wrapT = THREE.RepeatWrapping; trunkTex.repeat.set(1, 7);
-  const trunkMat = new THREE.MeshStandardMaterial({ map: trunkTex, roughness: 0.95 });
-  const frondTex = ctex(512, 160, (g, w, h) => {
-    g.clearRect(0, 0, w, h); g.lineCap = 'round';
-    for (let i = 0; i < 74; i++) {
-      const t = i / 74, x = 10 + t * (w - 30), L = (h / 2 - 4) * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.55)), 0.8) * (0.86 + R() * 0.14);
-      const gcol = `rgb(${40 + R() * 40 | 0},${105 + R() * 60 | 0},${30 + R() * 25 | 0})`;
-      g.strokeStyle = gcol; g.lineWidth = 4.2;
-      for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x, h / 2); g.quadraticCurveTo(x + 10, h / 2 + s * L * 0.5, x + 22, h / 2 + s * L); g.stroke(); }
-    }
-    g.strokeStyle = '#6f8a3a'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w - 12, h / 2); g.stroke();
-  });
-  const frondMat = new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.65 });
-  const frondDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: frondTex, alphaTest: 0.3 });
-  const frondGeo = (len, wid, droop) => {
-    const g = new THREE.PlaneGeometry(len, wid, 12, 4); g.translate(len / 2, 0, 0); g.rotateX(-Math.PI / 2);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const t = p.getX(i) / len, z = p.getZ(i); p.setY(i, len * (0.1 * t - droop * t * t) - Math.abs(z) * 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.1))); }
-    g.computeVertexNormals(); return g;
-  };
-  const fg = [frondGeo(3.6, 1.5, 0.55), frondGeo(4.1, 1.6, 0.8), frondGeo(3.1, 1.3, 0.35)];
-  const palm = (x, z, h) => {
-    const g = new THREE.Group(), lean = (R() - 0.5) * 1.6, ang = R() * Math.PI * 2;
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(lean * 0.15, h * 0.4, 0), new THREE.Vector3(lean * 0.55, h * 0.75, 0), new THREE.Vector3(lean, h, 0)]);
-    const tr = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.19, 10), trunkMat); tr.castShadow = true; g.add(tr);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), trunkMat); bulb.position.set(lean, h - 0.1, 0); bulb.scale.y = 1.25; g.add(bulb);
-    const n = 20;
-    for (let i = 0; i < n; i++) {
-      const tier = i / n, f = new THREE.Mesh(fg[tier < 0.35 ? 1 : tier < 0.75 ? 0 : 2], frondMat);
-      f.customDepthMaterial = frondDepth; f.castShadow = true;
-      f.position.set(lean, h + 0.15, 0); f.rotation.order = 'YZX';
-      f.rotation.y = i * 2.399 + R() * 0.3; f.rotation.z = -0.5 + tier * 1.55 + (R() - 0.5) * 0.15; f.rotation.x = (R() - 0.5) * 0.5;
-      const sc = 0.9 + R() * 0.25; f.scale.setScalar(sc); g.add(f);
-    }
-    g.position.set(x, 0.18, z); g.rotation.y = ang; world.add(g);
-  };
+  const mkPalm = palmKit(R);
+  const palm = (x, z, h) => { const g = mkPalm(h); g.position.set(x, 0.18, z); world.add(g); };
   for (let x = X0 + 30; x < X1 - 20; x += 17) {
     if (Math.abs(x - 12) > 6 && !(opts.plaza && x > -16 && x < 30)) palm(x + R() * 3, RW / 2 + 1.25, 7.5 + R() * 3);
     if (Math.abs(x + 8 - 12) > 6) palm(x + 8 + R() * 3, -(RW / 2 + 1.25), 7.5 + R() * 3);
