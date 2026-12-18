@@ -79,21 +79,35 @@ export function buildRepair(scene, lift = 0.9, R = rng(8)) {
   return K.g;
 }
 
-// пена и грязь на машине: точки берутся с её поверхности лучами сбоку
-export function dress(car, { foam = [-1, 0.15], mud = [0.15, 1], side = 1, n = 900, seed = 3 } = {}) {
+// Пена и грязь на машине. Точки берутся с поверхности кузова лучами (сбоку и сверху).
+// ГРЯЗЬ — это плоские пятна-наклейки, лежащие НА кузове по его нормали (не шары и не объёмные фигуры):
+// тонкая плоскость 0.25–0.6 м с картинкой кляксы, сдвиг от поверхности 1 см. Пятна — дети машины: едут и масштабируются вместе с ней.
+function splatTex(R, i) {
+  return ctex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); const base = ['#6b4423', '#7a5230', '#5c3a1c'][i % 3];
+    const blob = (x, y, r) => { g.beginPath(); for (let k = 0; k <= 14; k++) { const a = (k / 14) * Math.PI * 2, rr = r * (0.72 + R() * 0.5); g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); };
+    g.fillStyle = base; g.globalAlpha = 0.92; blob(w / 2, h / 2, 34);
+    for (let k = 0; k < 9; k++) { const a = R() * 7, d = 30 + R() * 22; blob(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, 4 + R() * 9); }
+    g.globalAlpha = 0.35; g.fillStyle = '#3a2410'; blob(w / 2 + 6, h / 2 + 8, 18); g.globalAlpha = 0.3; g.fillStyle = '#a57a4a'; blob(w / 2 - 10, h / 2 - 10, 10); });
+}
+export function dress(car, { foam = [-1, 0.15], mud = [0.15, 1], side = 1, n = 900, seed = 3, mudRate = 0.2 } = {}) {
   const R = rng(seed), bb = new THREE.Box3().setFromObject(car), ray = new THREE.Raycaster(), g = new THREE.Group();
   car.updateMatrixWorld(true);
   const meshes = []; car.traverse((o) => { if (o.isMesh && !o.userData.wheel) meshes.push(o); });
   const cols = [0xffffff, 0xffffff, 0xfff3c4, 0xffc2dc, 0xbfe3ff, 0xd9c8ff, 0xc8f2dd];
-  const fm = cols.map((c) => std({ color: c, roughness: 0.35 })), mm = [0x8a5a2b, 0x7a4a22, 0x9b6a35].map((c) => std({ color: c, roughness: 0.95 }));
-  const L = bb.max.x - bb.min.x, H = bb.max.y - bb.min.y;
+  const fm = cols.map((c) => std({ color: c, roughness: 0.35 }));
+  const mm = [0, 1, 2, 3].map((i) => std({ map: splatTex(R, i), transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })), quad = new THREE.PlaneGeometry(1, 1);
+  const L = bb.max.x - bb.min.x, H = bb.max.y - bb.min.y, zAxis = new THREE.Vector3(0, 0, 1);
   for (let i = 0; i < n; i++) {
     const u = R(), x = bb.min.x + u * L, y = bb.min.y + (0.22 + R() * 0.78) * H, top = R() < 0.25;
     const o = top ? new THREE.Vector3(x, bb.max.y + 3, (R() - 0.5) * (bb.max.z - bb.min.z) * 0.9) : new THREE.Vector3(x, y, side * 8), d = top ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 0, -side);
     ray.set(o, d); const hit = ray.intersectObjects(meshes, false)[0]; if (!hit) continue;
     const t = (u * 2 - 1); const isFoam = t >= foam[0] && t <= foam[1], isMud = t >= mud[0] && t <= mud[1];
     if (isFoam) { const r = 0.07 + R() * 0.11, m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), fm[(R() * fm.length) | 0]); m.position.copy(hit.point).addScaledVector(d, -r * 0.5); m.castShadow = true; g.add(m); }
-    else if (isMud && R() < 0.16 && !top) { const r = 0.12 + R() * 0.16, m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), mm[(R() * 3) | 0]); m.position.copy(hit.point); m.scale.z = 0.08; m.scale.y = 0.8 + R() * 0.4; g.add(m); }
+    else if (isMud && R() < mudRate) {
+      const nrm = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (nrm.dot(d) > -0.25) continue;      // только на поверхностях, повёрнутых к лучу
+      const s = 0.25 + R() * 0.38, m = new THREE.Mesh(quad, mm[(R() * 4) | 0]); m.position.copy(hit.point).addScaledVector(nrm, 0.012);
+      m.quaternion.setFromUnitVectors(zAxis, nrm); m.rotateZ(R() * 6.28); m.scale.set(s, s * (0.75 + R() * 0.5), 1); m.renderOrder = 2; g.add(m);
+    }
   }
   return g;
 }
