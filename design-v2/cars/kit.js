@@ -83,8 +83,9 @@ export function makeKit(M) {
   };
 
   // ЦЕЛЬНЫЙ КУЗОВ. top — силуэт сбоку от переднего нижнего угла через верх к заднему нижнему: [[x, y, радиус], ...].
+  // bevel — скругление рёбер между бортом и капотом/крышей (больше = «дутый» кузов), tuckH — высота, на которой низ борта подвёрнут.
   // В днище вырезаются колёсные арки; выше линии belt борта сужаются к крыше (tumble); нос и корма скругляются в плане.
-  const shell = ({ top, y0, axles, cy = 0.5, archR = 0.6, W = 1.84, belt = 1.3, roof = 2.0, tumble = 0.08, nose = 0.06, tail = 0.03, tuck = 0, mat, bevel = 0.055 }) => {
+  const shell = ({ top, y0, axles, cy = 0.5, archR = 0.6, W = 1.84, belt = 1.3, roof = 2.0, tumble = 0.08, nose = 0.06, tail = 0.03, tuck = 0, tuckH = 0.4, soft = 1, mat, bevel = 0.055, bevelSeg = 4 }) => {
     const xf = top[0][0], xr = top[top.length - 1][0], xc = (xf + xr) / 2, hl = (xf - xr) / 2, a = Math.asin(Math.min(0.95, (y0 - cy) / archR));
     const s = new THREE.Shape(); s.moveTo(xr, y0);
     for (const ax of [...axles].sort((p, q) => p - q)) { s.lineTo(ax - archR * Math.cos(a), y0); s.absarc(ax, cy, archR, Math.PI - a, a, true); }
@@ -97,10 +98,10 @@ export function makeKit(M) {
       } else s.lineTo(x, y);
     }
     s.closePath();
-    let g = new THREE.ExtrudeGeometry(s, { depth: W - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 22 });
+    let g = new THREE.ExtrudeGeometry(s, { depth: W - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: bevelSeg, curveSegments: 22 });
     g.translate(0, 0, -(W / 2 - bevel)); g = subdivide(g, 0.17);
     HW = (x, y) => {
-      const t = Math.min(1, Math.max(0, (y - belt) / (roof - belt))), u = (x - xc) / hl, k = Math.min(1, Math.max(0, (y0 + 0.4 - y) / 0.4));
+      const t = Math.pow(Math.min(1, Math.max(0, (y - belt) / (roof - belt))), soft), u = (x - xc) / hl, k = Math.min(1, Math.max(0, (y0 + tuckH - y) / tuckH)); // soft > 1 — борт уходит в крышу по дуге
       return (W / 2) * (1 - tumble * t) * (1 - tuck * k * k) * (1 - nose * Math.pow(Math.max(0, u), 4) - tail * Math.pow(Math.max(0, -u), 4)); // tuck — низ борта чуть подвёрнут внутрь
     };
     const p = g.attributes.position;

@@ -8,8 +8,8 @@ export function buildMama(M = mats()) {
   const P = M.paintOf(0x2f2927, { metalness: 0.35, roughness: 0.2 }), rim = M.rim.clone(); rim.color.set(0x60646b);
   const G = M.glass.clone(); G.color.set(0x161b21);          // тонированные стёкла
   const lens = new THREE.MeshStandardMaterial({ color: 0xe6ecf2, emissive: 0xdfe8f2, emissiveIntensity: 0.45, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide });
-  K.shell({ top: [[2.72, 0.42], [2.8, 0.54, 0.06], [2.8, 1.08, 0.1], [2.58, 1.17, 0.18], [1.76, 1.27, 0.3], [1.04, 1.33, 0.12], [0.08, 1.94, 0.4], [-0.55, 2.0, 0.6], [-1.95, 1.9, 0.25], [-2.52, 1.42, 0.24], [-2.8, 1.2, 0.14], [-2.84, 0.6, 0.1], [-2.76, 0.42]],
-    y0: 0.42, axles: [-1.65, 1.65], cy: 0.47, archR: 0.54, W: 2.06, belt: 1.33, roof: 1.98, tumble: 0.2, nose: 0.15, tail: 0.1, tuck: 0.07, mat: P });
+  K.shell({ top: [[2.7, 0.42], [2.8, 0.56, 0.14], [2.8, 1.07, 0.24], [2.56, 1.18, 0.3], [1.76, 1.28, 0.4], [1.04, 1.34, 0.16], [0.1, 1.94, 0.5], [-0.55, 2.0, 0.7], [-1.95, 1.9, 0.4], [-2.5, 1.44, 0.34], [-2.8, 1.2, 0.24], [-2.84, 0.62, 0.18], [-2.72, 0.42]],
+    y0: 0.42, axles: [-1.65, 1.65], cy: 0.47, archR: 0.54, W: 2.08, belt: 1.2, roof: 1.98, tumble: 0.22, soft: 1.7, nose: 0.3, tail: 0.2, tuck: 0.1, tuckH: 0.7, bevel: 0.13, bevelSeg: 7, mat: P });
   const GW = M.glass.clone(); GW.color.set(0x38485a);
   K.slopeGlass([0.98, 1.38], [0.17, 1.9], 0.9, false, GW);   // лобовое и заднее
   K.slopeGlass([-2.47, 1.47], [-2.01, 1.85], 0.86, true, G);
@@ -21,8 +21,8 @@ export function buildMama(M = mats()) {
     K.seam(1.04, 0.52, 1.04, 1.34, s); K.seam(-0.3, 0.52, -0.3, 1.35, s); K.seam(-1.32, 1.0, -1.32, 1.37, s); K.seam(-1.1, 0.52, 1.02, 0.52, s);
     K.handle(-0.08, 1.2, s, M.chrome); K.handle(-1.08, 1.21, s, M.chrome); K.mirror(0.92, 1.42, s, P);
     K.panel([[1.1, 0.42], [1.1, 0.5], [-1.1, 0.5], [-1.1, 0.42]], M.trim, s, 0.007);                      // тёмный порог
-    K.panel([[2.78, 0.98], [2.78, 1.05], [2.4, 1.15], [2.34, 1.12], [2.5, 1.04]], lens, s, 0.008);        // фара заходит на крыло
-    box(0.22, 0.19, 0.72, M.red, -2.7, 1.22, s * 0.57, 0.08);    // широкие фонари
+    K.panel([[2.55, 0.98], [2.56, 1.06], [2.3, 1.14], [2.24, 1.11], [2.38, 1.03]], lens, s, 0.008);        // фара заходит на крыло
+    box(0.3, 0.17, 0.52, M.red, -2.73, 1.24, s * 0.48, 0.08);    // широкие фонари
     box(0.04, 0.05, 0.56, M.red, -2.845, 0.74, s * 0.56, 0.015);
     cyl(0.085, 0.14, M.chrome, -2.8, 0.5, s * 0.6, 'x', 20); cyl(0.065, 0.15, M.hole, -2.81, 0.5, s * 0.6, 'x', 16); // выхлоп
     tube([0.0, 2.015, s * 0.74], [-1.88, 1.95, s * 0.74], 0.028, M.chrome);  // рейлинги
@@ -48,6 +48,10 @@ export function buildMama(M = mats()) {
       g.beginPath(); g.arc(X(0.42), h * 0.8, h * 0.05, 0, 7); g.fillStyle = '#cfd6de'; g.fill();
     }
   }, 1.72, 0.62, 2.815, 0.78, 'f', 0, 1024);
+  { // лицо огибает скруглённый нос: края картинки с фарами уходят назад вместе с крыльями
+    const g = new THREE.PlaneGeometry(1.72, 0.62, 48, 1), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const a = Math.abs(p.getX(i)); p.setZ(i, 0.012 - 0.36 * Math.pow(Math.max(0, a - 0.56) / 0.3, 2.4)); }
+    g.computeVertexNormals(); face.geometry = g; }
   face.material.emissive.set(0xffffff); face.material.emissiveMap = face.material.map; face.material.emissiveIntensity = 0.3;
   box(0.1, 0.08, 1.5, M.trim, 2.73, 0.45, 0, 0.03);          // нижняя юбка
   box(0.2, 0.16, 1.76, M.trim, -2.77, 0.5, 0, 0.06);         // задний низ

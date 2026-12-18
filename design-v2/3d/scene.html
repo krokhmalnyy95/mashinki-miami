@@ -29,6 +29,12 @@ const views = {
   menuP: { fov: 52, pos: [10.6, 2.2, 5.2], at: [0.2, -1.2, 0.0], sun: [0.5, 0.8, 0.8] },
   cityL: { fov: 52, pos: [-11.2, 2.8, 0.0], at: [8.8, 1.0, 0], sun: [-0.5, 0.9, 0.3] },
   cityP: { fov: 66, pos: [-10.6, 3.0, 0.0], at: [9.4, -0.21, 0], sun: [-0.5, 0.9, 0.3] },
+  // камера «з кабіни»: над капотом, дивимось вперед
+  cabL: { fov: 62, pos: [1.5, 2.0, 0.0], at: [30, 0.1, 0], sun: [-0.5, 0.9, 0.3] },
+  cabP: { fov: 78, pos: [1.5, 2.0, 0.0], at: [30, -0.9, 0], sun: [-0.5, 0.9, 0.3] },
+  // камера «згори»: високо над містом
+  topL: { fov: 50, pos: [-34, 36, 0.0], at: [14, 0, 0], sun: [-0.5, 0.9, 0.3] },
+  topP: { fov: 62, pos: [-30, 42, 0.0], at: [12, 0, 0], sun: [-0.5, 0.9, 0.3] },
 };
 const v = views[view];
 const sd = new THREE.Vector3(...v.sun).normalize();
@@ -40,12 +46,12 @@ const CAR = new THREE.Vector3(0, 0, 1.8);
 const sun = new THREE.DirectionalLight(0xfff0d8, 3.5);
 sun.position.copy(CAR).addScaledVector(sd, 90); sun.target.position.copy(CAR); scene.add(sun.target);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 3; sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.09;
-const S = view.startsWith('city') ? 75 : 34;
+const S = view.startsWith('menu') ? 34 : view.startsWith('top') ? 110 : 75;
 Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 220 });
 scene.add(sun);
 scene.add(new THREE.HemisphereLight(0xe2ecff, 0xa89c88, 0.5));
 
-buildWorld(scene, { plaza: view.startsWith('menu') });
+buildWorld(scene, { plaza: view.startsWith('menu'), far: view.startsWith('top') });
 // отражения: снимаем окружение прямо с улицы (дома, пальмы, небо) из точки, где стоит машина
 { scene.position.set(-CAR.x, -1.3, -CAR.z); scene.updateMatrixWorld(true);
   const envWorld = pm.fromScene(scene, 0, 0.1, 3000).texture; scene.position.set(0, 0, 0); scene.updateMatrixWorld(true); scene.environment = envWorld; }

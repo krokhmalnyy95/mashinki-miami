@@ -109,6 +109,53 @@ export function buildWorld(scene, opts = {}, R = rng(7)) {
     }
   });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0xc8c4bb, roughness: 1 });
+  // ---------- крыши (видны с камеры «згори»): бортик, цветное покрытие, кондиционеры, панели. Свой генератор Q, чтобы улица не менялась.
+  const Q = rng(99);
+  const roofCols = [0xd9d4c8, 0xcfc9bd, 0xb86a4c, 0xc27a58, 0x9fb4b8, 0xe6e1d6, 0xa9a59c].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+  const acMat = new THREE.MeshStandardMaterial({ color: 0xe9ebee, roughness: 0.6, metalness: 0.3 });
+  const acTop = new THREE.MeshStandardMaterial({ color: 0x6b7178, roughness: 0.7 });
+  const solarMat = new THREE.MeshStandardMaterial({ color: 0x1d3557, roughness: 0.25, metalness: 0.6 });
+  const tankMat = new THREE.MeshStandardMaterial({ color: 0x8e5f3d, roughness: 0.9 });
+  const roofTop = (cx, h, cz, w, d, color) => {
+    const wm = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+    const deck = rs(new THREE.Mesh(new THREE.BoxGeometry(w - 0.5, 0.08, d - 0.5), roofCols[(Q() * roofCols.length) | 0])); deck.position.set(cx, h + 0.04, cz);
+    for (const [bw, bd, ox, oz] of [[w, 0.28, 0, d / 2 - 0.14], [w, 0.28, 0, -d / 2 + 0.14], [0.28, d, w / 2 - 0.14, 0], [0.28, d, -w / 2 + 0.14, 0]]) {
+      const pr = cs(new THREE.Mesh(new THREE.BoxGeometry(bw, 0.55, bd), wm)); pr.position.set(cx + ox, h + 0.27, cz + oz);
+    }
+    const n = 1 + ((Q() * 3) | 0);
+    for (let i = 0; i < n; i++) {
+      const ax = cx + (Q() - 0.5) * (w - 5), az = cz + (Q() - 0.5) * (d - 5), k = Q();
+      if (k < 0.55) { const a = cs(new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.0, 1.3), acMat)); a.position.set(ax, h + 0.58, az);
+        const f = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 16), acTop); f.position.set(ax, h + 1.1, az); world.add(f); }
+      else if (k < 0.85 && w > 16) { for (let j = 0; j < 3; j++) { const sp = cs(new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 1.5), solarMat)); sp.rotation.x = -0.3; sp.position.set(ax, h + 0.55, az - 2 + j * 2); } }
+      else { const t = cs(new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 1.8, 14), tankMat)); t.position.set(ax, h + 1.5, az);
+        const c = cs(new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.6, 14), acTop)); c.position.set(ax, h + 2.7, az); }
+    }
+  };
+  // ---------- кварталы за первой линией домов (opts.far): домики с цветными крышами, дворы, деревья, бассейны
+  const backBlocks = () => {
+    const grass = new THREE.MeshStandardMaterial({ color: 0x7fae5a, roughness: 1 });
+    const lane = new THREE.MeshStandardMaterial({ color: 0x6a6862, roughness: 1 });
+    const pool = new THREE.MeshStandardMaterial({ color: 0x38b6e8, roughness: 0.15, metalness: 0.2 });
+    const tree = [0x3f8a3a, 0x4d9a40, 0x357a35].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+    const trunk = new THREE.MeshStandardMaterial({ color: 0x7a5a3c, roughness: 1 });
+    const hroof = [0xc0603f, 0xb5533a, 0xd98a5a, 0x8fa9b0, 0xe8e2d2, 0x7c8f6a].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+    const hw = pal.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
+    for (const s of [-1, 1]) for (let row = 0; row < 3; row++) {
+      const z0 = RW / 2 + 28 + row * 34, zc = s * (z0 + 13);
+      const g = rs(new THREE.Mesh(new THREE.PlaneGeometry(LEN, 26), grass)); g.rotation.x = -Math.PI / 2; g.position.set(XC, 0.01, zc);
+      const ln = rs(new THREE.Mesh(new THREE.PlaneGeometry(LEN, 6), lane)); ln.rotation.x = -Math.PI / 2; ln.position.set(XC, 0.012, s * (z0 + 30));
+      for (let x = X0 + 20; x < X1 - 20; x += 15 + Q() * 9) {
+        const w = 8 + Q() * 5, d = 8 + Q() * 4, h = 3.4 + ((Q() * 2) | 0) * 3, zz = zc + (Q() - 0.5) * 6;
+        const b = cs(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hw[(Q() * hw.length) | 0])); b.position.set(x, h / 2, zz);
+        const r = cs(new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, 2.2, 4), hroof[(Q() * hroof.length) | 0])); r.rotation.y = Math.PI / 4; r.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d)); r.position.set(x, h + 1.1, zz);
+        if (Q() < 0.35) { const p = rs(new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.1, 2.6), pool)); p.position.set(x + w / 2 + 4, 0.06, zz + (Q() - 0.5) * 6); }
+        for (let i = 0; i < 2; i++) { const tx = x + w / 2 + 3 + Q() * 6, tz = zc + (Q() - 0.5) * 22, th = 2.5 + Q() * 2;
+          const tr = cs(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, th, 8), trunk)); tr.position.set(tx, th / 2, tz);
+          const cr = cs(new THREE.Mesh(new THREE.IcosahedronGeometry(1.8 + Q() * 1.2, 1), tree[(Q() * 3) | 0])); cr.position.set(tx, th + 1.2, tz); }
+      }
+    }
+  };
   for (const s of [-1, 1]) {
     let x = X0 + 20;
     while (x < X1 - 30) {
@@ -119,9 +166,11 @@ export function buildWorld(scene, opts = {}, R = rng(7)) {
       const b = cs(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [wm, wm, roofMat, roofMat, fm, fm]));
       b.position.set(x + w / 2, h / 2, s * (RW / 2 + 5.4 + d / 2));
       if (opts.plaza && s > 0 && x + w > -70 && x < 70) b.visible = false;
+      else roofTop(x + w / 2, h, s * (RW / 2 + 5.4 + d / 2), w, d, color);
       x += w + (R() < 0.3 ? 3 + R() * 7 : 0.4);
     }
   }
+  if (opts.far) backBlocks();
 
   // ---------- palms
   const trunkTex = ctex(64, 128, (g, w, h) => {
