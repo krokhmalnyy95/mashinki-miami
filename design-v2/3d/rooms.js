@@ -97,3 +97,53 @@ export function dress(car, { foam = [-1, 0.15], mud = [0.15, 1], side = 1, n = 9
   }
   return g;
 }
+
+// ---------- ГАРАЖ: зал с пронумерованными местами, вывеска, ворота, стенды. Машины ставятся снаружи в bay(i).
+export const BAY = 6.6;
+export function buildGarage(scene, n = 8, R = rng(12)) {
+  const K = kit(scene), { box, add } = K, LEN = n * BAY + 16, X0 = -BAY;
+  const floorT = rep(ctex(512, 512, (g, w, h) => { g.fillStyle = '#9aa3ae'; g.fillRect(0, 0, w, h); speckle(g, w, h, 30000, R, 0.1); }), 14, 6);
+  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(LEN, 40), std({ map: floorT, roughness: 0.45, metalness: 0.1 })), false); floor.rotation.x = -Math.PI / 2; floor.position.x = X0 + LEN / 2 - 8;
+  const wallT = rep(ctex(256, 256, (g, w, h) => { g.fillStyle = '#eef1f5'; g.fillRect(0, 0, w, h); speckle(g, w, h, 6000, R, 0.07); }), 16, 3);
+  const wall = add(new THREE.Mesh(new THREE.PlaneGeometry(LEN, 10), std({ map: wallT, roughness: 0.9 })), false); wall.position.set(X0 + LEN / 2 - 8, 5, -5.2);
+  const band = add(new THREE.Mesh(new THREE.PlaneGeometry(LEN, 1.2), std({ color: 0x2a6fe0, roughness: 0.6 })), false); band.position.set(X0 + LEN / 2 - 8, 0.6, -5.19);
+  const ceil = add(new THREE.Mesh(new THREE.PlaneGeometry(LEN, 40), std({ color: 0x2b3440, roughness: 1 })), false); ceil.rotation.x = Math.PI / 2; ceil.position.set(X0 + LEN / 2 - 8, 10, 0);
+  const yellow = std({ color: 0xffd21f, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
+  for (let i = 0; i <= n; i++) { const l = add(new THREE.Mesh(new THREE.PlaneGeometry(0.2, 8.4), yellow), false); l.rotation.x = -Math.PI / 2; l.position.set(i * BAY - BAY / 2, 0.01, 0.2); }
+  for (let i = 0; i < n; i++) { // номер места на полу и ворота на стене
+    const t = ctex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(w / 2, h / 2, 110, 0, 7); g.fill(); g.fillStyle = '#1b2230'; g.font = '900 170px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), w / 2, h / 2 + 12); });
+    const m = add(new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), std({ map: t, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3 })), false); m.rotation.x = -Math.PI / 2; m.position.set(i * BAY, 0.012, 4.9);
+    const dt = ctex(128, 256, (g, w, h) => { g.fillStyle = '#c9d2dc'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.14)'; for (let y = 0; y < h; y += 22) g.fillRect(0, y, w, 4); g.fillStyle = '#7fb6e8'; g.fillRect(14, 40, w - 28, 40); });
+    const d = add(new THREE.Mesh(new THREE.PlaneGeometry(4.6, 5.2), std({ map: dt, roughness: 0.5, metalness: 0.3 })), false); d.position.set(i * BAY, 2.6, -5.17);
+    box(5.0, 0.3, 0.2, std({ color: 0x2b3440 }), i * BAY, 5.35, -5.1);
+  }
+  const sign = ctex(1024, 200, (g, w, h) => { g.fillStyle = '#1b2230'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd21f'; g.lineWidth = 14; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#fff'; g.font = '900 130px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('МІЙ ГАРАЖ', w / 2, h / 2 + 8); });
+  for (let x = BAY * 1.0; x < n * BAY; x += BAY * 3) { const s = add(new THREE.Mesh(new THREE.PlaneGeometry(8, 1.56), std({ map: sign, roughness: 0.6 })), false); s.position.set(x, 7.4, -5.15); }
+  for (let x = -2; x < n * BAY; x += 9) box(4, 0.14, 0.6, std({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.2 }), x, 9.6, 1.5);
+  return K.g;
+}
+// кольцо под выбранной машиной и человечек-водитель
+export function ring(scene, x, z = 0.2, r = 3.6) { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.35, 48), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -4 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z); m.scale.y = 1.35; scene.add(m); return m; }
+export function driver(scene, x, z) {
+  const g = new THREE.Group(), b = (w, h, d, c, px, py, pz, r = 0.08) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, r), std({ color: c, roughness: 0.7 })); m.position.set(px, py, pz); m.castShadow = true; g.add(m); return m; };
+  b(0.3, 0.75, 0.3, 0x2b3a55, -0.2, 0.38, 0); b(0.3, 0.75, 0.3, 0x2b3a55, 0.2, 0.38, 0); b(0.85, 0.85, 0.5, 0x22a35a, 0, 1.18, 0, 0.14);
+  b(0.22, 0.7, 0.22, 0x22a35a, -0.56, 1.2, 0); const arm = b(0.22, 0.7, 0.22, 0x22a35a, 0.6, 1.55, 0); arm.rotation.z = -0.9;
+  b(0.6, 0.55, 0.55, 0xf2c9a0, 0, 1.92, 0, 0.2); b(0.66, 0.2, 0.62, 0xe5383b, 0, 2.24, 0, 0.08); b(0.5, 0.08, 0.3, 0xe5383b, 0, 2.17, 0.38, 0.03);
+  g.position.set(x, 0, z); scene.add(g); return g;
+}
+
+// ---------- ТЮНИНГ: тёмная студия, круг с неоном, неоновые трубки и вывеска
+export function buildTuning(scene, R = rng(21)) {
+  const K = kit(scene), { box, cyl, add } = K;
+  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(60, 40), std({ color: 0x1c2136, roughness: 0.25, metalness: 0.5 })), false); floor.rotation.x = -Math.PI / 2;
+  const wall = add(new THREE.Mesh(new THREE.PlaneGeometry(60, 14), std({ color: 0x262d4d, roughness: 0.8 })), false); wall.position.set(0, 7, -7);
+  cyl(4.6, 4.9, 0.3, std({ color: 0x2a3148, roughness: 0.3, metalness: 0.7 }), 0, 0.15, 0, 64);
+  const neon = (c) => new THREE.MeshBasicMaterial({ color: c });
+  const rg = new THREE.Mesh(new THREE.TorusGeometry(4.75, 0.09, 10, 80), neon(0xff4d9d)); rg.rotation.x = Math.PI / 2; rg.position.y = 0.32; K.g.add(rg);
+  const rg2 = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.05, 8, 80), neon(0x3ad6ff)); rg2.rotation.x = Math.PI / 2; rg2.position.y = 0.03; K.g.add(rg2);
+  [[-8, 0x3ad6ff], [-5.2, 0xff4d9d], [5.2, 0x3ad6ff], [8, 0xff4d9d], [-11, 0xffd21f], [11, 0xffd21f]].forEach(([x, c]) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 9, 10), neon(c)); t.position.set(x, 5.2, -6.8); K.g.add(t); });
+  const sign = ctex(1024, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.font = '900 190px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#ff4d9d'; g.shadowBlur = 44; g.fillStyle = '#ffe3f0'; g.fillText('ТЮНІНГ', w / 2, h / 2 + 10); g.fillText('ТЮНІНГ', w / 2, h / 2 + 10); });
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: sign, transparent: true })); sg.position.set(0, 4.9, -6.9); K.g.add(sg);
+  for (const [x, c] of [[-7, 0xff4d9d], [7, 0x3ad6ff]]) { const l = new THREE.PointLight(c, 60, 30); l.position.set(x, 4, 3); scene.add(l); }
+  return K.g;
+}

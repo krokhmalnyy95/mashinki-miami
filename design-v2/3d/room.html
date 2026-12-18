@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mats } from '../cars/kit.js';
 import { CARS } from '../cars/index.js';
-import { buildWash, buildRepair, dress } from './rooms.js';
+import { buildWash, buildRepair, dress, buildGarage, buildTuning, ring, driver, BAY } from './rooms.js';
 
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1600), H = +(q.get('h') || 1100), P = (q.get('view') || 'L') === 'P', room = q.get('room') || 'wash';
@@ -17,30 +17,56 @@ renderer.setSize(W, H); renderer.setPixelRatio(1);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.appendChild(renderer.domElement);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(room === 'wash' ? 0xdfeaf2 : 0xdfe4ea);
+const scene = new THREE.Scene();
 
-const wash = room === 'wash', lift = 0.9;
-if (wash) buildWash(scene); else buildRepair(scene, lift);
+const wash = room === 'wash', lift = 0.9, pm = new THREE.PMREMGenerator(renderer);
+const envFrom = (y = 1.4, x = 0) => { scene.position.set(-x, -y, 0); scene.updateMatrixWorld(true); const e = pm.fromScene(scene, 0, 0.1, 100).texture; scene.position.set(0, 0, 0); scene.updateMatrixWorld(true); scene.environment = e; };
 const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(5, 11, 9); key.castShadow = true;
 key.shadow.mapSize.set(4096, 4096); key.shadow.radius = 5; key.shadow.bias = -0.0008; key.shadow.normalBias = 0.05;
-Object.assign(key.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 40 }); scene.add(key);
-scene.add(new THREE.HemisphereLight(0xffffff, wash ? 0x9fb4c8 : 0xa8b0bb, 1.15));
-const pm = new THREE.PMREMGenerator(renderer);
-{ scene.position.set(0, -1.4, 0); scene.updateMatrixWorld(true); const e = pm.fromScene(scene, 0, 0.1, 100).texture; scene.position.set(0, 0, 0); scene.updateMatrixWorld(true); scene.environment = e; }
-
-const id = q.get('car') || (wash ? 'ambulance' : 'mama');
-const car = CARS[id].build(mats()); if (!wash) car.position.y = lift + 0.11; scene.add(car);
-scene.add(dress(car, wash ? { foam: [-1, 0.2], mud: [0.2, 1] } : { foam: [9, 9], mud: [-1, 1], n: 420 }));
-
-const bb = new THREE.Box3().setFromObject(car), c = bb.getCenter(new THREE.Vector3()), L = bb.max.x - bb.min.x;
-const cam = new THREE.PerspectiveCamera(P ? 46 : 30, W / H, 0.1, 200);
-// телефон: машина почти боком и крупно, чтобы занимала всю ширину; iPad: три четверти
-const dist = P ? L * 3.15 : L * 2.4, ang = P ? 0.3 : 0.5;
-cam.position.set(c.x + Math.sin(ang) * dist, c.y + (P ? 3.4 : 2.6), c.z + Math.cos(ang) * dist);
-cam.lookAt(c.x, c.y + (P ? -2.6 : -0.7), c.z);
-renderer.render(scene, cam);
+Object.assign(key.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 40 });
+let cam, anch = {};
 const pr = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam); return [+(v.x * 0.5 + 0.5).toFixed(3), +(0.5 - v.y * 0.5).toFixed(3)]; };
-console.log('ANCH ' + JSON.stringify({ wheel: pr(bb.max.x - L * 0.2, bb.min.y + 0.45, bb.max.z), hood: pr(bb.max.x - L * 0.14, bb.min.y + (bb.max.y - bb.min.y) * 0.62, 0.3), door: pr(c.x - L * 0.08, bb.min.y + (bb.max.y - bb.min.y) * 0.45, bb.max.z), top: pr(c.x, bb.max.y, 0), left: pr(bb.min.x, c.y, bb.max.z), right: pr(bb.max.x, c.y, bb.max.z), bottom: pr(c.x, bb.min.y, bb.max.z) }));
+if (room === 'garage') { // машины в ряд носом к зрителю; выбранная — sel
+  scene.background = new THREE.Color(0x2b3440); buildGarage(scene, 8);
+  const row = ['gladiator', 'defender', 'firetruck', 'ambulance', 'foodtruck', 'police', 'mama', 'bronco'], sel = +(q.get('sel') || 1), cx = sel * BAY;
+  key.position.set(cx + 5, 12, 10); key.target.position.set(cx, 0, 0); scene.add(key.target); Object.assign(key.shadow.camera, { left: -22, right: 22 }); scene.add(key);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa3ae, 1.1)); envFrom(1.4, cx);
+  const tops = [];
+  row.forEach((id, i) => { const c = CARS[id].build(mats()); c.rotation.y = -Math.PI / 2 + 0.38; c.position.set(i * BAY, 0, 0); scene.add(c); const bb = new THREE.Box3().setFromObject(c); tops.push([i * BAY, bb.max.y]); });
+  ring(scene, cx, 0.2, 3.1); driver(scene, cx + (P ? 2.5 : 2.9), P ? 2.4 : 3.6).rotation.y = -0.4;
+  cam = new THREE.PerspectiveCamera(P ? 50 : 36, W / H, 0.1, 200);
+  if (P) { cam.position.set(cx + 0.9, 5.6, 14.5); cam.lookAt(cx, -0.6, 0); } else { cam.position.set(cx + 4.4, 6.6, 15.5); cam.lookAt(cx + 3.6, 0.2, 0); }
+  cam.updateMatrixWorld(); tops.forEach(([x, y], i) => { anch['car' + (i + 1)] = pr(x, y + 0.5, 0); });
+} else if (room === 'tune') {
+  scene.background = new THREE.Color(0x0e1120); buildTuning(scene);
+  key.intensity = 2.8; scene.add(key); scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x4a3a6a, 1.25)); envFrom(1.4);
+  const c = CARS[q.get('car') || 'defender'].build(mats()); c.position.y = 0.3; c.rotation.y = P ? -0.5 : -0.6; scene.add(c);
+  const bb = new THREE.Box3().setFromObject(c), L = bb.max.x - bb.min.x;
+  cam = new THREE.PerspectiveCamera(P ? 46 : 30, W / H, 0.1, 200);
+  if (P) { cam.position.set(1.0, 4.4, L * 2.65); cam.lookAt(0, -1.5, 0); } else { cam.position.set(2, 4.0, L * 2.2); cam.lookAt(0, 0.9, 0); }
+} else {
+  scene.background = new THREE.Color(wash ? 0xdfeaf2 : 0xdfe4ea);
+  if (wash) buildWash(scene); else buildRepair(scene, lift);
+  scene.add(key); scene.add(new THREE.HemisphereLight(0xffffff, wash ? 0x9fb4c8 : 0xa8b0bb, 1.15)); envFrom(1.4);
+  const id = q.get('car') || (wash ? 'ambulance' : 'mama');
+  const car = CARS[id].build(mats()); if (!wash) car.position.y = lift + 0.11; scene.add(car);
+  if (room !== 'task') scene.add(dress(car, wash ? { foam: [-1, 0.2], mud: [0.2, 1] } : { foam: [9, 9], mud: [-1, 1], n: 420 }));
+  const bb = new THREE.Box3().setFromObject(car), c = bb.getCenter(new THREE.Vector3()), L = bb.max.x - bb.min.x;
+  if (room === 'task') { // задание «колесо»: крупно переднее колесо
+    const wx = bb.max.x - L * 0.2, wy = bb.min.y + 0.45, wz = bb.max.z;
+    cam = new THREE.PerspectiveCamera(P ? 50 : 34, W / H, 0.1, 200);
+    cam.position.set(wx + (P ? 0.2 : 0.9), wy + 0.5, wz + (P ? 4.3 : 4.2)); cam.lookAt(wx + (P ? 0 : 0.9), wy + (P ? -0.75 : -0.1), wz);
+    cam.updateMatrixWorld(); anch = { wheel: pr(wx, wy, wz), wheelTop: pr(wx, wy + 0.46, wz) };
+  } else {
+    cam = new THREE.PerspectiveCamera(P ? 46 : 30, W / H, 0.1, 200);
+    const dist = P ? L * 3.15 : L * 2.4, ang = P ? 0.3 : 0.5;
+    cam.position.set(c.x + Math.sin(ang) * dist, c.y + (P ? 3.4 : 2.6), c.z + Math.cos(ang) * dist);
+    cam.lookAt(c.x, c.y + (P ? -2.6 : -0.7), c.z); cam.updateMatrixWorld();
+    anch = { wheel: pr(bb.max.x - L * 0.2, bb.min.y + 0.45, bb.max.z), hood: pr(bb.max.x - L * 0.14, bb.min.y + (bb.max.y - bb.min.y) * 0.62, 0.3), door: pr(c.x - L * 0.08, bb.min.y + (bb.max.y - bb.min.y) * 0.45, bb.max.z) };
+  }
+}
+renderer.render(scene, cam);
+console.log('ANCH ' + JSON.stringify(anch));
 window.done = true;
 </script>
 </body></html>
