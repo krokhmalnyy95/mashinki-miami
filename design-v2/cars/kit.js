@@ -43,6 +43,28 @@ function roundedShape(pts) {
   s.closePath(); return s;
 }
 
+// дробим треугольники, пока рёбра не станут короче L (по рёбрам, поэтому без щелей) — чтобы кузов гнулся плавно
+function subdivide(g, L) {
+  const p = g.attributes.position; let tris = [];
+  for (let i = 0; i < p.count; i += 3) tris.push([0, 1, 2].map((k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)]));
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  for (let pass = 0; pass < 8; pass++) {
+    const out = []; let any = false;
+    for (const [a, b, c] of tris) {
+      const e0 = d(a, b) > L, e1 = d(b, c) > L, e2 = d(c, a) > L, n = e0 + e1 + e2;
+      if (!n) { out.push([a, b, c]); continue; }
+      any = true; const ab = m(a, b), bc = m(b, c), ca = m(c, a);
+      if (n === 3) out.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+      else if (n === 1) { if (e0) out.push([a, ab, c], [ab, b, c]); else if (e1) out.push([a, b, bc], [a, bc, c]); else out.push([a, b, ca], [ca, b, c]); }
+      else if (!e2) out.push([ab, b, bc], [a, ab, bc], [a, bc, c]);
+      else if (!e0) out.push([bc, c, ca], [a, b, bc], [a, bc, ca]);
+      else out.push([ca, a, ab], [ab, b, c], [ab, c, ca]);
+    }
+    tris = out; if (!any) break;
+  }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(2), 3)); return o;
+}
+
 export function makeKit(M) {
   const car = new THREE.Group();
   let HW = () => 0.9, A = { axles: [], cy: 0.5, R: 0.6, a: 0.2 }, TILT = 0, BELT = 9;
@@ -62,7 +84,7 @@ export function makeKit(M) {
 
   // ЦЕЛЬНЫЙ КУЗОВ. top — силуэт сбоку от переднего нижнего угла через верх к заднему нижнему: [[x, y, радиус], ...].
   // В днище вырезаются колёсные арки; выше линии belt борта сужаются к крыше (tumble); нос и корма скругляются в плане.
-  const shell = ({ top, y0, axles, cy = 0.5, archR = 0.6, W = 1.84, belt = 1.3, roof = 2.0, tumble = 0.08, nose = 0.06, tail = 0.03, mat, bevel = 0.055 }) => {
+  const shell = ({ top, y0, axles, cy = 0.5, archR = 0.6, W = 1.84, belt = 1.3, roof = 2.0, tumble = 0.08, nose = 0.06, tail = 0.03, tuck = 0, mat, bevel = 0.055 }) => {
     const xf = top[0][0], xr = top[top.length - 1][0], xc = (xf + xr) / 2, hl = (xf - xr) / 2, a = Math.asin(Math.min(0.95, (y0 - cy) / archR));
     const s = new THREE.Shape(); s.moveTo(xr, y0);
     for (const ax of [...axles].sort((p, q) => p - q)) { s.lineTo(ax - archR * Math.cos(a), y0); s.absarc(ax, cy, archR, Math.PI - a, a, true); }
@@ -76,10 +98,10 @@ export function makeKit(M) {
     }
     s.closePath();
     let g = new THREE.ExtrudeGeometry(s, { depth: W - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 22 });
-    g.translate(0, 0, -(W / 2 - bevel));
+    g.translate(0, 0, -(W / 2 - bevel)); g = subdivide(g, 0.17);
     HW = (x, y) => {
-      const t = Math.min(1, Math.max(0, (y - belt) / (roof - belt))), u = (x - xc) / hl;
-      return (W / 2) * (1 - tumble * t) * (1 - nose * Math.pow(Math.max(0, u), 4) - tail * Math.pow(Math.max(0, -u), 4));
+      const t = Math.min(1, Math.max(0, (y - belt) / (roof - belt))), u = (x - xc) / hl, k = Math.min(1, Math.max(0, (y0 + 0.4 - y) / 0.4));
+      return (W / 2) * (1 - tumble * t) * (1 - tuck * k * k) * (1 - nose * Math.pow(Math.max(0, u), 4) - tail * Math.pow(Math.max(0, -u), 4)); // tuck — низ борта чуть подвёрнут внутрь
     };
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) p.setZ(i, (p.getZ(i) / (W / 2)) * HW(p.getX(i), p.getY(i)));

@@ -1,41 +1,61 @@
-// «Мама» — мамин большой тёмный кроссовер (как Audi Q7): тёмно-коричневый металлик, литые диски, хромированные рейлинги. Без логотипов.
+// «Мама» — мамин большой тёмный кроссовер Audi Q7 (2010–2015): длинная дугообразная крыша, высокий тупой нос
+// с большой решёткой-трапецией, раскосые фары с полосками огней, узкие тёмные окна, литые диски, рейлинги. Без логотипов.
 import * as THREE from 'three';
 import { mats, makeKit } from './kit.js';
 
 export function buildMama(M = mats()) {
-  const K = makeKit(M), { car, box, tube, cyl } = K;
-  const P = M.paintOf(0x3b2f2a, { metalness: 0.35, roughness: 0.2 }), rim = M.rim.clone(); rim.color.set(0xb4b8bf);
-  const grille = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.25, metalness: 0.6 });
-  K.shell({ top: [[2.5, 0.5], [2.58, 0.75, 0.08], [2.58, 1.25, 0.14], [2.28, 1.38, 0.2], [1.3, 1.44, 0.1], [0.55, 1.95, 0.3], [-1.5, 1.97, 0.35], [-2.3, 1.5, 0.2], [-2.5, 1.25, 0.12], [-2.54, 0.5]],
-    y0: 0.5, axles: [-1.55, 1.6], cy: 0.48, archR: 0.58, W: 1.98, belt: 1.44, roof: 1.96, tumble: 0.15, nose: 0.09, tail: 0.05, mat: P });
-  K.slopeGlass([1.24, 1.49], [0.62, 1.91], 0.88);            // лобовое и заднее
-  K.slopeGlass([-2.25, 1.55], [-1.58, 1.93], 0.84, true);
+  const K = makeKit(M), { car, box, tube, cyl, decal } = K;
+  const P = M.paintOf(0x2f2927, { metalness: 0.35, roughness: 0.2 }), rim = M.rim.clone(); rim.color.set(0x60646b);
+  const G = M.glass.clone(); G.color.set(0x161b21);          // тонированные стёкла
+  const lens = new THREE.MeshStandardMaterial({ color: 0xe6ecf2, emissive: 0xdfe8f2, emissiveIntensity: 0.45, roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide });
+  K.shell({ top: [[2.72, 0.42], [2.8, 0.54, 0.06], [2.8, 1.08, 0.1], [2.58, 1.17, 0.18], [1.76, 1.27, 0.3], [1.04, 1.33, 0.12], [0.08, 1.94, 0.4], [-0.55, 2.0, 0.6], [-1.95, 1.9, 0.25], [-2.52, 1.42, 0.24], [-2.8, 1.2, 0.14], [-2.84, 0.6, 0.1], [-2.76, 0.42]],
+    y0: 0.42, axles: [-1.65, 1.65], cy: 0.47, archR: 0.54, W: 2.06, belt: 1.33, roof: 1.98, tumble: 0.2, nose: 0.15, tail: 0.1, tuck: 0.07, mat: P });
+  const GW = M.glass.clone(); GW.color.set(0x38485a);
+  K.slopeGlass([0.98, 1.38], [0.17, 1.9], 0.9, false, GW);   // лобовое и заднее
+  K.slopeGlass([-2.47, 1.47], [-2.01, 1.85], 0.86, true, G);
   for (const s of [-1, 1]) {
-    K.win([[1.08, 1.49, 0.03], [0.55, 1.88, 0.1], [-0.1, 1.9, 0.04], [-0.1, 1.49, 0.03]], s);
-    K.win([[-0.2, 1.49, 0.03], [-0.2, 1.9, 0.04], [-1.1, 1.9, 0.04], [-1.1, 1.49, 0.03]], s);
-    K.win([[-1.2, 1.49, 0.03], [-1.2, 1.9, 0.04], [-1.5, 1.89, 0.08], [-2.02, 1.56, 0.06], [-1.95, 1.49, 0.03]], s);
-    K.panel([[1.16, 1.425], [1.16, 1.447], [-2.02, 1.447], [-2.02, 1.425]], M.chrome, s, 0.011); // хромированная линия под окнами
-    K.seam(1.12, 0.6, 1.12, 1.43, s); K.seam(-0.15, 0.6, -0.15, 1.43, s); K.seam(-1.15, 1.06, -1.15, 1.43, s); K.seam(-0.95, 0.6, 1.0, 0.6, s);
-    K.handle(0.06, 1.28, s, M.chrome); K.handle(-0.95, 1.28, s, M.chrome); K.mirror(1.06, 1.54, s, P);
-    K.panel([[1.0, 0.5], [1.0, 0.6], [-0.95, 0.6], [-0.95, 0.5]], M.trim, s, 0.007);    // тёмный порог
-    box(0.2, 0.2, 0.5, M.trim, 2.49, 1.17, s * 0.62, 0.07);     // фары: тёмный корпус, линза и полоска ходовых огней
-    box(0.06, 0.1, 0.3, M.lamp, 2.575, 1.2, s * 0.66, 0.035);
-    box(0.04, 0.022, 0.44, M.lamp, 2.585, 1.095, s * 0.62, 0.01);
-    box(0.06, 0.22, 0.44, grille, 2.555, 0.7, s * 0.63, 0.03);  // боковые воздухозаборники
-    box(0.03, 0.03, 0.34, M.lamp, 2.59, 0.79, s * 0.63, 0.01);
-    box(0.12, 0.2, 0.64, M.red, -2.45, 1.33, s * 0.57, 0.06);   // фонари
-    box(0.04, 0.05, 0.5, M.red, -2.535, 0.78, s * 0.58, 0.015);
-    cyl(0.075, 0.14, M.chrome, -2.53, 0.57, s * 0.56, 'x', 20); cyl(0.055, 0.15, M.hole, -2.54, 0.57, s * 0.56, 'x', 16); // выхлоп
-    tube([0.45, 1.99, s * 0.76], [-1.5, 2.01, s * 0.76], 0.028, M.chrome);  // рейлинги
+    K.win([[0.92, 1.4, 0.03], [0.22, 1.85, 0.14], [-0.25, 1.89, 0.04], [-0.25, 1.41, 0.03]], s, G);       // окна: узкие, верх по дуге крыши
+    K.win([[-0.35, 1.41, 0.03], [-0.35, 1.89, 0.04], [-1.27, 1.86, 0.04], [-1.27, 1.43, 0.03]], s, G);
+    K.win([[-1.37, 1.43, 0.03], [-1.37, 1.855, 0.04], [-1.92, 1.8, 0.1], [-2.32, 1.5, 0.08], [-2.16, 1.45, 0.04]], s, G);
+    K.panel([[1.0, 1.343], [1.0, 1.365], [-2.2, 1.4], [-2.2, 1.378]], M.chrome, s, 0.011);                 // хром под окнами
+    K.seam(1.04, 0.52, 1.04, 1.34, s); K.seam(-0.3, 0.52, -0.3, 1.35, s); K.seam(-1.32, 1.0, -1.32, 1.37, s); K.seam(-1.1, 0.52, 1.02, 0.52, s);
+    K.handle(-0.08, 1.2, s, M.chrome); K.handle(-1.08, 1.21, s, M.chrome); K.mirror(0.92, 1.42, s, P);
+    K.panel([[1.1, 0.42], [1.1, 0.5], [-1.1, 0.5], [-1.1, 0.42]], M.trim, s, 0.007);                      // тёмный порог
+    K.panel([[2.78, 0.98], [2.78, 1.05], [2.4, 1.15], [2.34, 1.12], [2.5, 1.04]], lens, s, 0.008);        // фара заходит на крыло
+    box(0.22, 0.19, 0.72, M.red, -2.7, 1.22, s * 0.57, 0.08);    // широкие фонари
+    box(0.04, 0.05, 0.56, M.red, -2.845, 0.74, s * 0.56, 0.015);
+    cyl(0.085, 0.14, M.chrome, -2.8, 0.5, s * 0.6, 'x', 20); cyl(0.065, 0.15, M.hole, -2.81, 0.5, s * 0.6, 'x', 16); // выхлоп
+    tube([0.0, 2.015, s * 0.74], [-1.88, 1.95, s * 0.74], 0.028, M.chrome);  // рейлинги
   }
-  box(0.04, 0.7, 0.92, grille, 2.585, 0.93, 0, 0.02);        // большая решётка в хромированной рамке
-  for (const y of [1.275, 0.585]) box(0.03, 0.028, 0.95, M.chrome, 2.598, y, 0, 0.01);
-  for (const z of [-0.465, 0.465]) box(0.03, 0.7, 0.028, M.chrome, 2.598, 0.93, z, 0.01);
-  for (let i = 0; i < 7; i++) box(0.02, 0.016, 0.88, M.grey, 2.608, 0.66 + i * 0.092, 0, 0.004);
-  box(0.16, 0.18, 1.74, M.trim, -2.51, 0.58, 0, 0.05);       // задний нижний бампер
-  box(0.03, 0.022, 1.5, M.chrome, -2.545, 0.94, 0, 0.008);
-  tube([-1.8, 1.97, 0], [-1.96, 2.12, 0], 0.008, M.trim);    // антенна
-  K.plate('МАМА', 'f', 2.612, 0.8); K.plate('МАМА', 'b', -2.53, 1.1);
-  K.wheels({ r: 0.48, rim, lugs: false, style: 'spoke', flare: 0.04, flareOut: 0.02, flareMat: P, proud: -0.01 });
+  // Лицо машины одной картинкой: решётка-трапеция в рамке с номером, раскосые фары с «глазами» и полосками огней, нижние воздухозаборники.
+  const face = decal((g, w, h) => {
+    const cx = w / 2, gt = h * 0.04, gb = h * 0.94, tw = w * 0.245, bw = w * 0.2, ch = h * 0.13;
+    g.beginPath(); g.moveTo(cx - tw + ch * 0.6, gt); g.lineTo(cx + tw - ch * 0.6, gt); g.lineTo(cx + tw, gt + ch); g.lineTo(cx + bw, gb - ch * 0.5); g.lineTo(cx + bw - ch * 0.5, gb); g.lineTo(cx - bw + ch * 0.5, gb); g.lineTo(cx - bw, gb - ch * 0.5); g.lineTo(cx - tw, gt + ch); g.closePath();
+    g.fillStyle = '#09090b'; g.fill(); g.save(); g.clip();
+    g.fillStyle = '#26272b'; for (let y = gt; y < gb; y += h * 0.075) g.fillRect(0, y, w, h * 0.022);
+    g.fillStyle = '#17181b'; for (let x = cx - tw; x < cx + tw; x += w * 0.018) g.fillRect(x, 0, w * 0.004, h);
+    g.restore(); g.lineWidth = h * 0.04; g.strokeStyle = '#8f949b'; g.lineJoin = 'round'; g.stroke();
+    g.fillStyle = '#f4f4f1'; g.fillRect(cx - w * 0.115, h * 0.44, w * 0.23, h * 0.24); g.lineWidth = h * 0.012; g.strokeStyle = '#1b3a8a'; g.strokeRect(cx - w * 0.108, h * 0.455, w * 0.216, h * 0.21);
+    g.fillStyle = '#15181d'; g.font = `900 ${Math.floor(h * 0.17)}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('МАМА', cx, h * 0.57);
+    for (const sx of [-1, 1]) {
+      const X = (f) => cx + sx * w * f;
+      g.beginPath(); g.moveTo(X(0.262), h * 0.33); g.lineTo(X(0.275), h * 0.1); g.lineTo(X(0.495), h * 0.03); g.lineTo(X(0.497), h * 0.37); g.closePath();   // фара
+      const gr = g.createLinearGradient(0, 0, 0, h * 0.37); gr.addColorStop(0, '#f2f6fa'); gr.addColorStop(1, '#b3bdc9'); g.fillStyle = gr; g.fill(); g.lineWidth = h * 0.014; g.strokeStyle = '#141518'; g.stroke();
+      for (const [f, r] of [[0.335, 0.085], [0.425, 0.08]]) { g.beginPath(); g.arc(X(f), h * 0.19, h * r, 0, 7); g.fillStyle = '#1b2027'; g.fill(); g.lineWidth = h * 0.016; g.strokeStyle = '#f7f9fb'; g.stroke(); g.beginPath(); g.arc(X(f), h * 0.19, h * r * 0.4, 0, 7); g.fillStyle = '#dfe9f5'; g.fill(); }
+      g.beginPath(); g.moveTo(X(0.268), h * 0.315); g.lineTo(X(0.492), h * 0.345); g.lineWidth = h * 0.035; g.strokeStyle = '#ffffff'; g.shadowColor = '#ffffff'; g.shadowBlur = h * 0.05; g.stroke(); g.shadowBlur = 0; // ходовые огни
+      g.beginPath(); g.moveTo(X(0.255), h * 0.6); g.lineTo(X(0.475), h * 0.56); g.lineTo(X(0.47), h * 0.9); g.lineTo(X(0.24), h * 0.92); g.closePath(); g.fillStyle = '#09090b'; g.fill();  // воздухозаборник
+      g.fillStyle = '#ffffff'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(X(0.275 + i * 0.022), h * (0.655 - i * 0.004), h * 0.018, 0, 7); g.fill(); }
+      g.beginPath(); g.arc(X(0.42), h * 0.8, h * 0.05, 0, 7); g.fillStyle = '#cfd6de'; g.fill();
+    }
+  }, 1.72, 0.62, 2.815, 0.78, 'f', 0, 1024);
+  face.material.emissive.set(0xffffff); face.material.emissiveMap = face.material.map; face.material.emissiveIntensity = 0.3;
+  box(0.1, 0.08, 1.5, M.trim, 2.73, 0.45, 0, 0.03);          // нижняя юбка
+  box(0.2, 0.16, 1.76, M.trim, -2.77, 0.5, 0, 0.06);         // задний низ
+  box(0.03, 0.024, 1.4, M.chrome, -2.85, 0.9, 0, 0.008);
+  box(0.36, 0.04, 1.5, P, -2.06, 1.895, 0, 0.018);           // спойлер над задним стеклом
+  box(0.05, 0.03, 0.5, M.red, -2.24, 1.885, 0, 0.01);
+  tube([-1.7, 1.94, 0], [-1.86, 2.09, 0], 0.008, M.trim);    // антенна
+  K.plate('МАМА', 'b', -2.825, 1.04);
+  K.wheels({ r: 0.47, rim, lugs: false, style: 'spoke', flare: 0, proud: -0.02 });
   return car;
 }
