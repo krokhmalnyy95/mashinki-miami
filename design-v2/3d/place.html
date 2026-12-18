@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Места в городе: ?place=hosp|fire & view=L|P. В консоль печатаются точки огней (в долях экрана).
+import * as THREE from 'three';
+import { mats } from '../cars/kit.js';
+import { CARS } from '../cars/index.js';
+import { buildSky } from './world.js';
+import { buildHospital, doctor, buildFireHouse, waterJet } from './places.js';
+const q = new URLSearchParams(location.search), W = +(q.get('w') || 1600), H = +(q.get('h') || 1100), P = (q.get('view') || 'L') === 'P', place = q.get('place') || 'hosp';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xd6e4ef, 140, 900); scene.add(buildSky(renderer));
+const sun = new THREE.DirectionalLight(0xfff0d8, 3.4); sun.position.set(30, 60, 50); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 3; sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.09;
+Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 200 }); scene.add(sun); scene.add(new THREE.HemisphereLight(0xe2ecff, 0xa89c88, 0.55));
+let cam, anch = {};
+const pr = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam); return [+(v.x * 0.5 + 0.5).toFixed(3), +(0.5 - v.y * 0.5).toFixed(3)]; };
+const put = (id, x, z, ry) => { const c = CARS[id].build(mats()); c.position.set(x, 0, z); c.rotation.y = ry; scene.add(c); return c; };
+if (place === 'hosp') {
+  buildHospital(scene); put(q.get('car') || 'defender', -1.5, 1.2, 0.5); put('ambulance', 9.5, -2.2, -0.35); doctor(scene, 3.4, -1.0, 0.5);
+  cam = new THREE.PerspectiveCamera(P ? 62 : 44, W / H, 0.1, 3000);
+  if (P) { cam.position.set(-4, 7.5, 21.5); cam.lookAt(0.5, -1.2, -6); } else { cam.position.set(-13, 8.5, 27); cam.lookAt(1.5, 4.2, -6); }
+} else {
+  const F = buildFireHouse(scene); const tr = put('firetruck', P ? -0.5 : -3.5, 1.4, P ? 0.75 : 0.55);
+  const bb = new THREE.Box3().setFromObject(tr); waterJet(scene, [bb.getCenter(new THREE.Vector3()).x + 0.6, bb.max.y - 0.2, 0.6], F.fires[0], 2.6);
+  cam = new THREE.PerspectiveCamera(P ? 62 : 44, W / H, 0.1, 3000);
+  if (P) { cam.position.set(-3, 8, 21); cam.lookAt(0.3, -0.6, -6); } else { cam.position.set(-11, 8.5, 23); cam.lookAt(1.0, 3.6, -6); }
+  cam.updateMatrixWorld(); anch = { f1: pr(...F.fires[0]), f2: pr(...F.fires[1]), f3: pr(...F.fires[2]) };
+}
+// отражения — с самой сцены
+{ const pm = new THREE.PMREMGenerator(renderer); scene.position.set(0, -1.3, -1); scene.updateMatrixWorld(true); const e = pm.fromScene(scene, 0, 0.1, 3000).texture; scene.position.set(0, 0, 0); scene.updateMatrixWorld(true); scene.environment = e; }
+renderer.render(scene, cam); console.log('ANCH ' + JSON.stringify(anch)); window.done = true;
+</script>
+</body></html>
